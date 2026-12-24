@@ -1,0 +1,26 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VOLTLINE</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='6' fill='%23111316'/><path d='M4 24h8l5-15 7 23 4-13h8' fill='none' stroke='%23e2404a' stroke-width='4'/></svg>"><link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/sofia-sans-condensed-cyrillic-wght-normal.woff2"><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script></head><body>
+<canvas id="c"></canvas>
+<div id="load"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M3 24h9l5-17 7 26 5-15h8" fill="none" stroke="currentColor" stroke-width="3" pathLength="1"/></svg><p id="loadt" role="status">Загружаю оружие и бойцов</p></div>
+<div id="hud" hidden>
+  <div id="mm"><canvas id="mini" width="440" height="440"></canvas><div id="place"></div></div><div id="chat"></div><input id="say" maxlength="120" placeholder="Сообщение, Enter отправит" aria-label="Сообщение" hidden>
+  <div id="top"><div class="sq a" id="sqa"></div><b id="sa">0</b><div id="clock"><span id="time">0:00</span><small id="phase"></small></div><b id="sd">0</b><div class="sq d" id="sqd"></div></div>
+  <div id="feed"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><u></u></div><div id="mark"></div><div id="hs"></div><div id="frag"></div><div id="scope" hidden><svg viewBox="-100 -100 200 200"><path d="M-100 0h92M8 0h92M0 8v92"/><path d="M-3 20h6M-5 34h10M-3 48h6M-5 62h10M-40-3v6M-24-3v6M24-3v6M40-3v6" class="t"/><circle r="1.300"/></svg></div>
+  <div id="vit"><div id="hpw"><b id="hp">100</b><i><u id="hpb"></u></i></div><div id="arw"><span id="ari"></span><b id="ar">0</b><i><u id="arb"></u></i></div><div id="cash"></div></div>
+  <div id="gun"><div id="slots"></div><div id="ammo"><b id="mag"></b><span id="res"></span></div><div id="gname"></div></div>
+  <div id="note" role="status"></div><div id="banner" hidden><h2></h2><p></p></div><div id="prog" hidden><span></span><div><i></i></div></div><div id="hint"></div><div id="spec"></div>
+  <div id="hurt"></div><div id="dirw"></div>
+</div>
+<div id="fog"></div><div id="white"></div>
+<section id="buy" aria-label="Закупка" hidden></section>
+<section id="board" hidden></section>
+<section id="con" class="glass" aria-label="Консоль" hidden><header><h2>Консоль</h2><button id="conx" class="x" aria-label="Закрыть">✕</button></header><div id="conlog" role="log"></div><div class="conl"><span>&gt;</span><input id="conin" spellcheck="false" autocomplete="off" aria-label="Команда" placeholder="viewmodel_fov 65"></div><ul id="conhint"></ul></section>
+<section id="pause" hidden><div class="glass"><header><h2>Пауза</h2><p id="pcode"></p></header><div class="acts"><button id="resume" class="go">Вернуться в бой</button><button id="quit">Выйти в меню</button></div><div id="sets"></div></div></section>
+<main id="menu" hidden>
+  <header id="bar"><button id="logo" aria-label="Главный экран"></button><nav id="nav" aria-label="Главное меню"></nav><div class="rt"><button id="bell" aria-label="Уведомления"></button><button id="bal" aria-label="Кредиты"></button><button id="who" aria-label="Профиль"></button></div></header>
+  <section id="home"></section>
+  <section id="page" class="glass" hidden></section>
+  <footer id="foot"><button id="fnews"></button><button id="fupd"></button><div id="fsrv"></div><small id="ver"></small></footer>
+</main>
+<script type="module" src="js/main.js"></script></body></html>
