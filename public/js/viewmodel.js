@@ -30,12 +30,14 @@ export function spline(ts,ys){
   for(let i=1;i<n-1;i++){const h0=ts[i]-ts[i-1],h1=ts[i+1]-ts[i];a[i]=1/h0;b[i]=2*(1/h0+1/h1);c[i]=1/h1;r[i]=3*((ys[i]-ys[i-1])/(h0*h0)+(ys[i+1]-ys[i])/(h1*h1))}
   for(let i=1;i<n;i++){const w=a[i]/b[i-1];b[i]-=w*c[i-1];r[i]-=w*r[i-1]}m[n-1]=r[n-1]/b[n-1];for(let i=n-2;i>=0;i--)m[i]=(r[i]-c[i]*m[i+1])/b[i];
   return t=>{if(t<=ts[0])return ys[0];if(t>=ts[n-1])return ys[n-1];let i=1;while(ts[i]<t)i++;const h=ts[i]-ts[i-1],k=(t-ts[i-1])/h,k2=k*k,k3=k2*k;return ys[i-1]*(2*k3-3*k2+1)+m[i-1]*h*(k3-2*k2+k)+ys[i]*(3*k2-2*k3)+m[i]*h*(k3-k2)}}
-function at(a,t){if(!a)return 0;if(t<=a[0][0])return a[0][1];const e=a.at(-1);if(t>=e[0])return e[1];let i=1;while(a[i][0]<t)i++;const p=a[i-1],q=a[i],h=q[0]-p[0],k=(t-p[0])/h,k2=k*k,k3=k2*k;return p[1]*(2*k3-3*k2+1)+p[2]*h*(k3-2*k2+k)+q[1]*(3*k2-2*k3)+q[2]*h*(k3-k2)}
+function at(a,t){if(!a)return 0;if(t<=a[0][0])return a[0][1];const e=a.at(-1);if(t>=e[0])return e[1];let i=1;if(a.length>12){let l=1,r=a.length-1;while(l<r){const m=l+r>>1;if(a[m][0]<t)l=m+1;else r=m}i=l}else while(a[i][0]<t)i++;const p=a[i-1],q=a[i],h=q[0]-p[0],k=(t-p[0])/h,k2=k*k,k3=k2*k;return p[1]*(2*k3-3*k2+1)+p[2]*h*(k3-2*k2+k)+q[1]*(3*k2-2*k3)+q[2]*h*(k3-k2)}
 const mono=(a,b,x)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 // где рука в момент t: между опорами a и b, arc — обход вокруг оружия. Перехваты: [начало, конец, опора, дуга]
 export function handAt(list,t,base){let a=base,b=base,k=1,arc=null;for(const m of list){if(t<m[0])break;a=b;b=m[2];k=m[1]>m[0]?mono(m[0],m[1],t):1;arc=m[3]}return{a,b,k,d:arc&&k>0&&k<1?arc.map(v=>v*Math.sin(Math.PI*k)):null}}
 const step=(a,t)=>{let v=a[0][1];for(const k of a){if(k[0]>t)break;v=k[1]}return v};
 export const sample=(tr,t)=>{const o={};for(const n in tr.c)o[n]=STEP.has(n)?step(tr.c[n],t):at(tr.c[n],t);if(tr.L)o.L=handAt(tr.L,t,'l');if(tr.R)o.R=handAt(tr.R,t,'r');return o};
+// то же в готовый объект, без нового на каждый кадр
+export const sampleTo=(o,tr,t)=>{for(const n in tr.c)o[n]=STEP.has(n)?step(tr.c[n],t):at(tr.c[n],t);return o};
 const O=[0,0,0],TAU=Math.PI*2;
 export const DRAW={
   long:track(.68,[{t:0,p:[.05,-.27,.08],r:[-.62,-.35,.6],F:1},{t:.2,F:1},{t:.34,p:[-.006,.014,-.012],r:[.09,.05,-.07]},{t:.44,F:0},{t:.52,p:[.002,-.004,.004],r:[-.02,0,.02]},{t:.68,p:O,r:O}],[[.1,'draw']]),
@@ -81,8 +83,8 @@ export function selfMatrix(o,H){
   const li=g('li'),fd=g('fd'),sl=g('sl');if(li||fd||sl)mA.multiply(mv(H.P.x*li+H.F.x*fd,H.P.y*li+H.F.y*fd,H.P.z*li+H.F.z*fd-sl));
   if(g('hr'))around(mB.makeRotationZ(-g('hr')),H.rc??f,0);if(g('gt'))around(mB.makeRotationX(g('gt')),f,z0-.03);if(g('w')){const k=H.v?g('wv'):0;around(mB.makeRotationX(g('w')),H.c[0]+(k?(H.v[0]-H.c[0])*k:0),H.c[1]+(k?(H.v[1]-H.c[1])*k:0))}if(g('an'))around(mB.makeRotationX(g('fa')*g('an')),H.piv[1],-H.piv[0]);return mA}
 // запястье, локоть и повороты по настройкам вида и дорожке
-export function handState(view,vm,o,d={}){
-  const g=n=>o?.[n]||0,D=n=>d[n]||0,X=vm.x*.01,Y=vm.z*.01,Z=-vm.y*.01;return{w:new T.Vector3(view.w[0]+g('px')+D('px')+X,view.w[1]+g('py')+D('py')+Y,view.w[2]+g('pz')+D('pz')+Z),e:new T.Vector3(view.e[0]+g('px')*.35+g('ex')+X+D('px'),view.e[1]+g('py')*.35+g('ey')+Y+D('py'),view.e[2]+g('pz')*.35+g('ez')+Z+D('pz')),fr:view.fr+g('fr'),wf:view.wf+g('wf'),wd:view.wd+g('wd')}}
+export function handState(view,vm,o,d={},out){
+  const s=out||{w:new T.Vector3(),e:new T.Vector3()},g=n=>o?.[n]||0,D=n=>d[n]||0,X=vm.x*.01,Y=vm.z*.01,Z=-vm.y*.01;s.w.set(view.w[0]+g('px')+D('px')+X,view.w[1]+g('py')+D('py')+Y,view.w[2]+g('pz')+D('pz')+Z);s.e.set(view.e[0]+g('px')*.35+g('ex')+X+D('px'),view.e[1]+g('py')*.35+g('ey')+Y+D('py'),view.e[2]+g('pz')*.35+g('ez')+Z+D('pz'));s.fr=view.fr+g('fr');s.wf=view.wf+g('wf');s.wd=view.wd+g('wd');return s}
 export {sm};
 // собрать кадр рук: обычное положение + d (отдача, шаг, качание) + дорожка o + настройки игрока vm
 export function place(arms,vid,h,view,vm,o,d={},op={}){
@@ -94,7 +96,8 @@ export function place(arms,vid,h,view,vm,o,d={},op={}){
 }
 
 // рука ведёт предмет: дорожка двигает запястье и локоть, разворачивает предплечье, сгибает кисть; нож следует за кистью
+const HS={w:new T.Vector3(),e:new T.Vector3(),q:null},HQ=new T.Quaternion();
 function placeHand(arms,h,view,vm,o,d,op){
-  const w=arms.r.w,u=w.userData,s=handState(view,vm,o,d);if(d.rx||d.ry||d.rz)s.q=new T.Quaternion().setFromEuler(e0.set((d.rx||0)*.6,(d.ry||0)*.6,(d.rz||0)*.6,'YXZ'));fold(u,o?.fa,o?.fb);if(o?.ro)op.ro=o.ro;
+  const w=arms.r.w,u=w.userData,s=handState(view,vm,o,d,HS);s.q=null;if(d.rx||d.ry||d.rz)s.q=HQ.setFromEuler(e0.set((d.rx||0)*.6,(d.ry||0)*.6,(d.rz||0)*.6,'YXZ'));fold(u,o?.fa,o?.fb);if(o?.ro)op.ro=o.ro;
   op.lh=o&&'Wx'in o?o:null;const H=arms.knife(s);op.pose=o&&'f0'in o?poseOf(arms.r.id,o):null;selfMatrix(o,H).decompose(w.position,w.quaternion,w.scale);arms.poseHand(s,op);
 }

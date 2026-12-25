@@ -215,7 +215,7 @@ function view(t,dt,sp,w){
   G.sinceShot=(G.sinceShot??9)+dt;
   G.sw[0]*=Math.exp(-dt*11);G.sw[1]*=Math.exp(-dt*11);const sx=Math.max(-.09,Math.min(.09,G.sw[0]*.32)),sy=Math.max(-.07,Math.min(.07,G.sw[1]*.32));
   const b=S.bob*Math.min(1,sp/5)*(P.ground?1:0),ph=G.step/2.2*Math.PI,v=(G.hol&&(anim.name!=='holster'||!anim.tr||anim.t+dt>=anim.tr.d)&&equip(G.hol),G.hol?arms.r.id:vidOf(G.held)),h=M.HOLD[v]||M.HOLD.chizh,k=h.k,W=arms.r.w,u=W.userData,op={},d={px:0,py:0,pz:0,rx:0,ry:0,rz:0};
-  if(G.wi)tryInspect();const o=anim.step(dt,A.fx);W.visible=!(anim.name==='throw'&&anim.tr&&anim.t>.12);
+  if(G.wi)tryInspect();anim.env(sx,sy,Math.cos(ph-.5)*b,Math.sin(ph*2-.4)*b,G.land||0);const o=anim.step(dt,A.fx);W.visible=!(anim.name==='throw'&&anim.tr&&anim.t>.12);
   // перезарядка и работа затвора после выстрела — такие же дорожки, как осмотр: они ведут оружие, детали и обе руки
   let o2=o;if(G.relEnd)o2=M.reloadAt(G.held,t-G.relStart,G.relE);else if(w?.recoil&&!G.hol&&!o){o2=M.shotState(W,G.sinceShot,G.ammo[G.held]?.[0]===0);const c=M.cycleClip(v);if(c){while(G.cyS<c.snd.length&&G.sinceShot>=c.snd[G.cyS][0])A.fx(c.snd[G.cyS++][1],v)}}
   G.ck=(G.ck||0)+((G.cook?1:0)-(G.ck||0))*Math.min(1,dt*12);if(anim.name!=='throw'||!anim.tr){const c=G.ck*(G.held==='fire'?.32:1);d.px+=.05*c;d.py+=.12*c;d.pz+=.14*c;d.rx+=.5*c}

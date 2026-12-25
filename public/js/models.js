@@ -1,7 +1,7 @@
 // Бойцы, руки, оружие и предметы в руках. Скелет и движения ног: Quaternius (CC0), модели свои (tools/blender).
 import * as T from 'three';import {GLTFLoader} from '/addons/loaders/GLTFLoader.js';import {clone as cloneRig} from '/addons/utils/SkeletonUtils.js';
 import {mergeGeometries,toCreasedNormals} from '/addons/utils/BufferGeometryUtils.js';import {RoundedBoxGeometry} from '/addons/geometries/RoundedBoxGeometry.js';import {RoomEnvironment} from '/addons/environments/RoomEnvironment.js';
-import {pbr,tex} from './tex.js';import {KNIVES,gloveFor} from '/shared/items.js';import {KNIFE,KM,knifeMats,fold} from './knives.js';import {STYLE,loadHands,addHands,addArms,fingers,solveArm,wristHelpers,handFrom,restOf} from './hands.js';import * as AG from './agents.js';export {need as needAgent,ready as agentReady,isAgent} from './agents.js';import {elbow,grips,relax,mixPose,FREE,freeQuat,useField,leftPose,anchor} from './grips.js';import {Field} from './knifefield.js';import {gun as gunMesh,hasGun,gunMat,loadGuns} from './gunmesh.js';import {applyParts,reloadClip,cycleClip} from './gunanim.js';import {sample} from './viewmodel.js';export {viewOf} from './grips.js';
+import {pbr,tex} from './tex.js';import {KNIVES,gloveFor} from '/shared/items.js';import {KNIFE,KM,knifeMats,pack} from './knives.js';import {STYLE,loadHands,addHands,addArms,fingers,solveArm,wristHelpers,handFrom,restOf,KLIM} from './hands.js';import * as AG from './agents.js';export {need as needAgent,ready as agentReady,isAgent} from './agents.js';import {elbow,grips,relax,mixPose,FREE,freeQuat,useField,leftPose,anchor} from './grips.js';import {Field} from './knifefield.js';import {gun as gunMesh,hasGun,gunMat,loadGuns} from './gunmesh.js';import {applyParts,reloadClip,cycleClip} from './gunanim.js';import {sample} from './viewmodel.js';export {viewOf} from './grips.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),lerp=(a,b,k)=>a+(b-a)*k,sm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
 let GLTF;const MAT={};
 // g — рукоять, l — левая рука, m — дуло, e — окно выброса гильз; [вперёд, вверх] в метрах
@@ -76,7 +76,7 @@ const MB={};function magBox(o,mg){o.updateMatrixWorld(true);const p=V();let lo=9
 const PARTS=['mag','slide','bolt','pump','cyl','rnd','ldr','hammer','brl','shell','spent','cover','belt','bl','hb','flame'];
 // far — модель для чужих рук и предметов на земле
 export function weapon(id,fin,far){
-  const gn=hasGun(id),key=id+(gn&&far?'~':'');if(!cache[key]){const o=new T.Group(),g=gn?gunMesh(id,'std',far):new T.Group();if(!gn)(KNIFE[id]||PROP[id]||PROP.he)(g);if(gn||KNIFE[id])g.rotation.y=Math.PI/2;g.name='gun';o.add(g);cache[key]=o;const mg=g.getObjectByName('mag');if(mg&&!MB[id])MB[id]=magBox(o,mg)}
+  const gn=hasGun(id),key=id+(gn&&far?'~':'');if(!cache[key]){const o=new T.Group(),g=gn?gunMesh(id,'std',far):new T.Group();if(!gn)(KNIFE[id]||PROP[id]||PROP.he)(g);if(KNIFE[id])pack(g);if(gn||KNIFE[id])g.rotation.y=Math.PI/2;g.name='gun';o.add(g);cache[key]=o;const mg=g.getObjectByName('mag');if(mg&&!MB[id])MB[id]=magBox(o,mg)}
   const c=cache[key].clone();if(gn){const m=gunMat(id,fin);c.traverse(q=>{if(q.isMesh)q.material=m})}else paint(c,fin);c.userData={h:HOLD[id],id};if(id==='bomb'){const s=c.getObjectByName('screen');const cv=document.createElement('canvas');cv.width=256;cv.height=96;s.material=s.material.clone();s.material.map=new T.CanvasTexture(cv);s.material.map.colorSpace=T.SRGBColorSpace;const l=c.getObjectByName('led');l.material=l.material.clone();screen(c,'----',false)}
   c.traverse(m=>{if(PARTS.includes(m.name)){c.userData[m.name]=m;m.userData={...m.userData,o:m.position.clone()}}});applyParts(c.userData);return c;
 }
@@ -116,7 +116,7 @@ class Rig{
   lod(l){if(!this.cast||this.far===l)return;this.far=l;this.near[0].visible=l===0;this.mid.visible=l===1;this.cast.material=l===2?this.mat:AG.castMat()}
   arm(id,fin){if(this.id===id&&this.fin===fin)return;this.gun.clear();this.id=id;this.fin=fin;this.w=weapon(id,fin,this.farGun);this.gun.add(this.w)}
   // от первого лица предплечье подстраивается под кисть (плечо за кадром), у бойца целиком — обычная цепочка из двух костей
-  arm3(side,p,q,pole,E){const b=this.b,S=side>0?'_l':'_r';if(this.fp)solveArm(b,side,p,q,E||elbowOf(this.id,side),side>0?SHO.l:SHO.r);else{ik(b['upperarm'+S],b['lowerarm'+S],b['hand'+S],p,q,pole);wristHelpers(b,side)}}
+  arm3(side,p,q,pole,E,L){const b=this.b,S=side>0?'_l':'_r';if(this.fp)solveArm(b,side,p,q,E||elbowOf(this.id,side),side>0?SHO.l:SHO.r,L);else{ik(b['upperarm'+S],b['lowerarm'+S],b['hand'+S],p,q,pole);wristHelpers(b,side)}}
   // кисти по точкам хвата. o.L={a,b,k,d}: левая рука между опорами a и b (l цевьё, mg магазин, sl затвор, sh окно зарядки, free),
   // d — сдвиг [вперёд, вверх, вбок] в осях оружия; o.B, o.F — доли «на затворе» и «свободна»; lo/ro — раскрытые пальцы
   grab(o={}){
@@ -124,8 +124,8 @@ class Rig{
     const U=this.w?.userData||{},at=(k,d)=>{const s=g[k];if(k==='free'||!s)return{p:(o.left||V(-.23,-.40,-.24)).clone(),q:oq.clone().multiply(freeQuat()),f:FREE};const p=s.w.clone();if(d){p.z-=d[0];p.y+=d[1];p.x+=d[2]||0}const t={p:p.applyMatrix4(G.matrixWorld),q:gq.clone().multiply(s.q),f:s.pose},n=FOLLOW[k];for(const m of n||[])if(U[m]?.userData.o){follow(U[m],t,m==='bolt'?.45:m==='cover'?.3:m==='brl'&&k==='l'?.6:m==='shell'&&this.id==='duplet'?.2:m==='cyl'||m==='rnd'?0:1);break}return t},mixT=(a,b,k)=>k<=0?a:k>=1?b:{p:a.p.lerp(b.p,k),q:a.q.slerp(b.q,k),f:mixPose(a.f,b.f,k)},oq=wq(this.o,Q());
     // правая рука: рукоять или шарик затвора
     if(g.r){let t;const R=o.R;if(R&&g.bt){t=mixT(at(R.a,R.d),at(R.b,R.d),R.k);if(R.w<1)t=mixT(at('r'),t,R.w)}else{t=at('r');if(o.lift){t.p=g.r.w.clone().add(o.lift).applyMatrix4(G.matrixWorld)}}
-      this.arm3(-1,t.p,t.q,right.clone().multiplyScalar(.55).add(down),o.er);fingers(b,-1,o.pose||relax(t.f,o.ro||0,h.rev?'i':null,o.fo))}
-    if(o.LH){const l=o.LH;this.arm3(1,l.p,l.q,right.clone().multiplyScalar(-.5).add(down),l.E);fingers(b,1,l.f);return}
+      this.arm3(-1,t.p,t.q,right.clone().multiplyScalar(.55).add(down),o.er,o.lim);fingers(b,-1,o.pose||relax(t.f,o.ro||0,h.rev?'i':null,o.fo))}
+    if(o.LH){const l=o.LH;this.arm3(1,l.p,l.q,right.clone().multiplyScalar(-.5).add(down),l.E,o.lim);fingers(b,1,l.f);return}
     let t;const L=o.L,base=g.l?'l':'free';if(L){t=mixT(at(L.a,L.d),at(L.b,L.d),L.k);if(L.w<1)t=mixT(at(base),t,L.w)}else t=at(base);if(o.B)t=mixT(t,at('sl'),o.B);if(o.F)t=mixT(t,at('free'),o.F);
     this.arm3(1,t.p,t.q,right.clone().multiplyScalar(-.5).add(down),o.el);fingers(b,1,relax(t.f,o.lo||0));
   }
@@ -182,22 +182,25 @@ export function portrait(id,cv,team=0,w='granit',glove){
   const o=new Soldier(team,id,gloveFor(id,glove));for(let i=0;i<36;i++)o.update(1/30,{x:0,y:0,z:0,yaw:.42,pitch:0,vx:0,vz:0,ground:true,w,act:0,rest:1,look:-.02,turn:-.30});PT.s.add(o.o);const h=o.head;PT.c.position.set(h.x+.02,h.y+.10,-2.75);PT.c.lookAt(h.x+.035,h.y-.045,h.z);studioDraw(PT.s,PT.c,cv);PT.s.remove(o.o);return true}
 const FLD={};export const fieldFor=id=>FLD[id]??=new Field(weapon(id,'std'));useField(id=>KNIFE[id]?fieldFor(id):null);
 export const gripOf=id=>grips(id,HOLD[id],null).r;
-export function knifeAxes(id,s){const h=HOLD[id],r=gripOf(id),N=s.w.clone().sub(s.e).normalize();return{g:h.g,rc:h.rc,piv:h.piv||[0,0],c:h.c||[h.g[1],-h.g[0]-.02],v:h.v,F:r.F,P:r.P,q:handFrom(-1,N,s.fr,s.wf,s.wd).multiply(r.q.clone().invert())}}
+const P00=[0,0],CX={},kN=V(),kI=Q(),kA={},kW=V(),kE=V(),kX=V(),kU=V(),gQ=Q(),tP=V(),tQ=Q(),lP=V(),lQ=Q(),lE=V(),lR={p:lP,q:lQ,f:null,E:lE};
+export function knifeAxes(id,s,out={}){const h=HOLD[id],r=gripOf(id);kN.copy(s.w).sub(s.e).normalize();out.g=h.g;out.rc=h.rc;out.piv=h.piv||P00;out.c=h.c||(CX[id]??=[h.g[1],-h.g[0]-.02]);out.v=h.v;out.F=r.F;out.P=r.P;out.q=handFrom(-1,kN,s.fr,s.wf,s.wd,out.q).multiply(kI.copy(r.q).invert());return out}
 export class Arms{ // вид от первого лица: те же руки, что у бойца
   constructor(team,variant=0,glove='field'){const r=this.r=new Rig(team,variant,true,gloveFor(variant,glove));this.o=r.o;r.m.position.set(0,-1.62,.1);this.mx=new T.AnimationMixer(r.m);const a=this.mx.clipAction(CL.aim);a.play();this.mx.update(0);this.o.updateMatrixWorld(true);setWQ(r.b.spine_01,FLIP.clone().multiply(REF.spine))}
   hold(id,fin){this.r.arm(id,fin)}
   // оси кисти и точки вращения ножа для selfMatrix; s — handState
-  knife(s){return knifeAxes(this.r.id,s)}
+  knife(s){return knifeAxes(this.r.id,s,kA)}
   // нож и всё, что ведёт рука: кисть ставится от предплечья, предмет сидит в кисти. s: w — запястье, e — локоть, fr — разворот, wf/wd — сгиб и отклонение, q — общий поворот (качание)
   poseHand(s,op){
-    const g=this.r.gun,id=this.r.id,r=grips(id,HOLD[id],null).r,N=s.w.clone().sub(s.e).normalize();if(s.q)N.applyQuaternion(s.q);const q=handFrom(-1,N,s.fr,s.wf,s.wd);
-    g.quaternion.copy(q).multiply(r.q.clone().invert());g.position.copy(s.w).sub(r.w.clone().applyQuaternion(g.quaternion));this.o.updateMatrixWorld(true);op.er=s.w.clone().addScaledVector(N,-.4);if(op.lh)op.LH=this.leftHand(op.lh,s.q);this.r.grab(op)}
+    const g=this.r.gun,id=this.r.id,r=grips(id,HOLD[id],null).r,N=kN.copy(s.w).sub(s.e).normalize();if(s.q)N.applyQuaternion(s.q);const q=handFrom(-1,N,s.fr,s.wf,s.wd,gQ);
+    g.quaternion.copy(q).multiply(kI.copy(r.q).invert());g.position.copy(s.w).sub(kW.copy(r.w).applyQuaternion(g.quaternion));this.o.updateMatrixWorld(true);op.er=kE.copy(s.w).addScaledVector(N,-.4);op.lim=KLIM;if(!op.lh)return this.r.grab(op);const R=this.r,L=this.leftHand(op.lh,s.q);
+    // обе руки заданы прямо: общий подбор опор не нужен
+    R.arm3(-1,tP.copy(r.w).applyMatrix4(g.matrixWorld),wq(g,tQ).multiply(r.q),null,op.er,KLIM);fingers(R.b,-1,op.pose||relax(r.pose,op.ro||0,HOLD[id].rev?'i':null,op.fo));R.arm3(1,L.p,L.q,null,L.E,KLIM);fingers(R.b,1,L.f)}
   // левая рука у ножа: см. LEFT0 в viewmodel.js
   leftHand(o,sw){
-    const f=leftPose(o),E=V(o.Ex,o.Ey,o.Ez),p=V(o.Wx,o.Wy,o.Wz),k=o.Wk,q=Q(),N=V();let c=null;if(sw){E.applyQuaternion(sw);p.applyQuaternion(sw)}
+    const f=leftPose(o),E=kX.set(o.Ex,o.Ey,o.Ez),p=kU.set(o.Wx,o.Wy,o.Wz),k=o.Wk,q=lQ,N=kN;let c=null;if(sw){E.applyQuaternion(sw);p.applyQuaternion(sw)}
     if(k>0){const u=this.r.w.userData,g=[this.r.w.getObjectByName('gun')||this.r.w,u.bl||this.r.w.getObjectByName('bl'),this.r.w.getObjectByName('hb')][o.Wq|0];if(g)c=g.localToWorld(V(o.Kx,o.Ky,o.Kz))}
-    const a=c&&anchor(f,Math.min(1,o.G0||0)),w=p.clone();for(let i=0;i<(c?3:1);i++){N.copy(w).sub(E).normalize();q.copy(handFrom(1,N,o.Wr,o.Wf,o.Wd));if(!c)break;const d=q.clone().multiply(Q().copy(restOf().q.hand_l).invert()),t=V(a[0],a[1],a[2]).applyQuaternion(d);w.copy(p).lerp(c.clone().sub(t),k)}
-    return{p:w,q,f,E:w.clone().addScaledVector(N,-.4)}}
+    const a=c&&anchor(f,Math.min(1,o.G0||0)),w=lP.copy(p);for(let i=0;i<(c?3:1);i++){N.copy(w).sub(E).normalize();handFrom(1,N,o.Wr,o.Wf,o.Wd,q);if(!c)break;const d=q.clone().multiply(Q().copy(restOf().q.hand_l).invert()),t=V(a[0],a[1],a[2]).applyQuaternion(d);w.copy(p).lerp(c.clone().sub(t),k)}
+    lR.f=f;lE.copy(w).addScaledVector(N,-.4);return lR}
   pose(p,e,op){const g=this.r.gun,h=HOLD[this.r.id];g.rotation.copy(e);g.position.copy(p).sub(V(0,h.g[1],-h.g[0]).applyQuaternion(g.quaternion));this.o.updateMatrixWorld(true);this.r.grab(op)}
 }
 export async function loadModels(){

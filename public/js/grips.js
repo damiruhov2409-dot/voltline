@@ -9,10 +9,10 @@ const HX=.012; // HX — насколько наша ладонь короче �
 export const aim=(b,up)=>{const z=V(...b).normalize().negate(),y=V(...up),x=y.clone().cross(z).normalize();y.crossVectors(z,x);return new T.Euler().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z),'YXZ')};
 // вид от первого лица: где середина хвата и куда повёрнут предмет
 export const VIEW={long:{p:[.118,-.158,-.345],r:[0,.045,0]},pistol:{p:[.075,-.125,-.43],r:[.01,.03,0]},melee:{hand:1,w:[.144,-.153,-.36],e:[.27,-.42,-.03],fr:-.62,wf:-.10,wd:-.28},nade:{p:[.15,-.17,-.40],r:[.12,.2,-.16]},bomb:{p:[0,-.25,-.42],r:[.1,0,0]},
-  // у каждого ножа своё место и свой поворот кисти
-  serp:{hand:1,w:[.138,-.158,-.352],e:[.27,-.40,-.02],fr:-1.45,wf:.12,wd:-.10},kerambit:{hand:1,w:[.133,-.154,-.352],e:[.27,-.40,-.02],fr:-1.42,wf:.10,wd:-.13},
-  blade:{hand:1,w:[.142,-.150,-.365],e:[.27,-.42,-.03],fr:-.58,wf:-.08,wd:-.26},tesak:{hand:1,w:[.152,-.160,-.350],e:[.29,-.43,-.02],fr:-.74,wf:-.04,wd:-.20},klyk:{hand:1,w:[.140,-.150,-.355],e:[.26,-.42,-.03],fr:-.76,wf:-.04,wd:-.22},zhalo:{hand:1,w:[.138,-.146,-.365],e:[.27,-.41,-.03],fr:-.48,wf:-.12,wd:-.30},
-  kochevnik:{hand:1,w:[.154,-.160,-.348],e:[.29,-.43,-.02],fr:-.66,wf:-.08,wd:-.18},sharnir:{hand:1,w:[.136,-.146,-.360],e:[.26,-.42,-.03],fr:-.82,wf:-.06,wd:-.25},ostov:{hand:1,w:[.134,-.146,-.355],e:[.26,-.41,-.03],fr:-.90,wf:-.04,wd:-.22},mahaon:{hand:1,w:[.155,-.130,-.357],e:[.20,-.47,-.10],fr:-1.2,wf:.05,wd:-.36},
+  // у каждого ножа своё место и свой поворот кисти: кулак крупно справа внизу, тыльной стороной к глазам, предплечье уходит в угол кадра
+  serp:{hand:1,w:[.130,-.138,-.280],e:[.30,-.42,.0],fr:-1.45,wf:.14,wd:-.10},kerambit:{hand:1,w:[.125,-.135,-.275],e:[.30,-.42,.0],fr:-1.42,wf:.12,wd:-.13},
+  blade:{hand:1,w:[.132,-.134,-.280],e:[.30,-.42,.0],fr:-.90,wf:.02,wd:-.25},tesak:{hand:1,w:[.137,-.138,-.272],e:[.30,-.42,.0],fr:-1.0,wf:.05,wd:-.25},klyk:{hand:1,w:[.130,-.134,-.275],e:[.30,-.42,.0],fr:-1.05,wf:.05,wd:-.25},zhalo:{hand:1,w:[.128,-.130,-.285],e:[.30,-.42,.0],fr:-.75,wf:0,wd:-.30},
+  kochevnik:{hand:1,w:[.140,-.140,-.272],e:[.31,-.42,.0],fr:-.95,wf:0,wd:-.20},sharnir:{hand:1,w:[.128,-.130,-.280],e:[.30,-.42,.0],fr:-1.1,wf:.04,wd:-.28},ostov:{hand:1,w:[.126,-.130,-.275],e:[.30,-.42,.0],fr:-1.15,wf:.06,wd:-.25},mahaon:{hand:1,w:[.134,-.128,-.276],e:[.25,-.46,-.06],fr:-1.05,wf:-.22,wd:-.30},
   val:{p:[.122,-.165,-.32],r:[0,.04,0]},linza:{p:[.12,-.178,-.35],r:[0,.045,0]},klin:{p:[.12,-.19,-.36],r:[0,.045,0]},igla:{p:[.115,-.155,-.36],r:[0,.045,0]}};
 export const viewOf=(id,k)=>VIEW[id]||VIEW[k]||VIEW.nade;
 // рукояти: [вперёд, вверх, наклон назад, полуглубина, полуширина] — сняты с сечений моделей
@@ -64,9 +64,10 @@ export function grips(id,h,mb){
 }
 export const reset=()=>{for(const k in C)delete C[k]};
 // большой палец: 0 — в хвате, 1 — раскрыт, 2 — отведён в сторону. v — рукоять лежит под пальцем: он сперва поднимается над ней, потом уходит вбок
-export function thumbAt(t,u){if(u<=0)return t;const M=t.v?THUMBS.lift:THUMBS.open,a=u<=1?t:M,b=u<=1?M:THUMBS.wide,k=u<=1?u:Math.min(1,u-1);return{d:a.d.clone().normalize().lerp(b.d,k),p:a.p.clone().normalize().lerp(b.p,k),f:a.f.map((v,i)=>v+(b.f[i]-v)*k)}}
+export function thumbAt(t,u,out){if(u<=0){if(!out)return t;out.d.copy(t.d);out.p.copy(t.p);out.f[0]=t.f[0];out.f[1]=t.f[1];return out}const M=t.v?THUMBS.lift:THUMBS.open,a=u<=1?t:M,b=u<=1?M:THUMBS.wide,k=u<=1?u:Math.min(1,u-1);if(out){out.d.copy(a.d).normalize().lerp(b.d,k);out.p.copy(a.p).normalize().lerp(b.p,k);for(let i=0;i<2;i++)out.f[i]=a.f[i]+(b.f[i]-a.f[i])*k;return out}return{d:a.d.clone().normalize().lerp(b.d,k),p:a.p.clone().normalize().lerp(b.p,k),f:a.f.map((v,i)=>v+(b.f[i]-v)*k)}}
 // поза из просчитанных каналов: f0…f11 — сгибы четырёх пальцев, f12 — большой палец, f13 — разведение
-export function poseOf(id,o){const r=C[id].r.pose;return{i:[o.f0,o.f1,o.f2],m:[o.f3,o.f4,o.f5],r:[o.f6,o.f7,o.f8],p:[o.f9,o.f10,o.f11],t:thumbAt(r.t,o.f12),s:(r.s||0)+(o.f13||0)}}
+const PO={i:[0,0,0],m:[0,0,0],r:[0,0,0],p:[0,0,0],t:{d:V(),p:V(),f:[0,0]},s:0},OF=[['i','f0','f1','f2'],['m','f3','f4','f5'],['r','f6','f7','f8'],['p','f9','f10','f11']];
+export function poseOf(id,o){const r=C[id].r.pose;for(const[f,a,b,c]of OF){const q=PO[f];q[0]=o[a];q[1]=o[b];q[2]=o[c]}thumbAt(r.t,o.f12,PO.t);PO.s=(r.s||0)+(o.f13||0);return PO}
 // смешать позу пальцев с раскрытой ладонью
 export const OPEN={i:[.22,.28,.15],m:[.26,.34,.18],r:[.32,.40,.2],p:[.36,.44,.22]};
 // keep — палец, который остаётся согнутым (кольцо серпа)
@@ -75,7 +76,8 @@ export const mixPose=(a,b,k)=>k<=0?a:k>=1?b:{t:{d:a.t.d.clone().lerp(b.t.d,k),p:
 // позы левой руки у ножа: вытянутый указательный, щепоть, кулак; якорь — точка касания в осях кисти [вдоль пальцев, вверх, к большому]
 const SOFT={i:[.30,.42,.22],m:[.42,.55,.30],r:[.55,.68,.34],p:[.62,.74,.38]};
 export const LP={soft:{...SOFT,t:{d:V(.80,-.36,.48).normalize(),p:V(-.12,-.40,-.9),f:[.18,.25]},s:.03},point:{i:[.30,.38,.20],m:[1.02,1.28,.66],r:[1.18,1.38,.72],p:[1.22,1.42,.74],t:{d:V(.86,-.46,.22).normalize(),p:V(-.10,-.45,-.88),f:[.45,.55]},s:0},pinch:{i:[.72,.70,.28],m:[.86,.82,.38],r:[.98,.92,.44],p:[1.05,.98,.46],t:{d:V(.86,-.46,.24).normalize(),p:V(.20,.25,-.94),f:[.10,.22]},s:.02},fist:{i:[1.25,1.45,.75],m:[1.3,1.5,.8],r:[1.32,1.5,.8],p:[1.34,1.5,.8],t:THUMBS.fist,s:0}};
-export function leftPose(o){let p=LP.soft;for(const[k,n]of[['G2','fist'],['G1','point'],['G0','pinch']])if(o[k])p=mixPose(p,LP[n],Math.min(1,o[k]));return p}
+const PL={i:[0,0,0],m:[0,0,0],r:[0,0,0],p:[0,0,0],t:{d:V(),p:V(),f:[0,0]},s:0},LG=[['G2','fist'],['G1','point'],['G0','pinch']],F4=['i','m','r','p'];
+export function leftPose(o){const p=PL,mix=(b,k)=>{for(const f of F4)for(let i=0;i<3;i++)p[f][i]+=(b[f][i]-p[f][i])*k;p.t.d.lerp(b.t.d,k);p.t.p.lerp(b.t.p,k);for(let i=0;i<2;i++)p.t.f[i]+=(b.t.f[i]-p.t.f[i])*k;p.s+=((b.s||0)-p.s)*k};mix(LP.soft,1);for(const q of LG)if(o[q[0]])mix(LP[q[1]],Math.min(1,o[q[0]]));return p}
 const pad=(f,A)=>{const c=fingerChain(f,A).at(-1),g=A[0]+A[1]+A[2];return[c[0]-Math.sin(g)*c[3],c[1]-Math.cos(g)*c[3],c[2]]};
 export function anchor(p,pinch){const a=pad('index',p.i);if(!pinch)return a;const t=thumbChain(p.t).at(-1);return a.map((v,i)=>v+((v+t[i])/2-v)*pinch)}
 // левая рука без дела: ладонь к телу, пальцы полусогнуты

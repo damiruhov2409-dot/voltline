@@ -43,56 +43,65 @@ function helperBones(b,S){const h=RP['hand'+S],m=new T.Matrix4().makeTranslation
 const pS=V(),pP=V(),pQ=Q(),mW=new T.Matrix4(),mL=new T.Matrix4();
 function setW(o,p,q,s){mL.copy(o.parent.matrixWorld).invert().multiply(mW.compose(p,q,pS.setScalar(s)));mL.decompose(o.position,o.quaternion,o.scale);o.updateMatrixWorld(true)}
 // поставить помощников по текущим предплечью и кисти
+const X1=V(1,0,0),wL=Q(),wH=Q(),wR=Q(),wT=Q(),wB=Q(),wV=V();
 export function wristHelpers(b,side){
-  const S=SF(side);if(!b['hand_h'+S])return;const l=b['lowerarm'+S],h=b['hand'+S];l.updateMatrixWorld(true);l.matrixWorld.decompose(pP,pQ,pS);const s=pS.x,dl=pQ.clone().multiply(qa.copy(RQ['lowerarm'+S]).invert());h.matrixWorld.decompose(pP,pQ,pS);const p=pP.clone(),dh=pQ.clone().multiply(qa.copy(RQ['hand'+S]).invert()),r=dl.clone().invert().multiply(dh);
-  if(r.w<0)r.set(-r.x,-r.y,-r.z,-r.w);const tw=2*Math.atan2(r.x,r.w),X=V(1,0,0),t2=dl.clone().multiply(qb.setFromAxisAngle(X,tw)),t1=dl.clone().multiply(qb.setFromAxisAngle(X,tw/2));setW(b['lower_t2'+S],p,t2,s);setW(b['lower_t1'+S],p,t1,s);setW(b['hand_h'+S],p,t2.clone().slerp(dh,.5),s);
+  const S=SF(side);if(!b['hand_h'+S])return;const l=b['lowerarm'+S],h=b['hand'+S];l.updateMatrixWorld(true);l.matrixWorld.decompose(pP,pQ,pS);const s=pS.x;wL.copy(pQ).multiply(qa.copy(RQ['lowerarm'+S]).invert());h.matrixWorld.decompose(pP,pQ,pS);const p=wV.copy(pP);wH.copy(pQ).multiply(qa.copy(RQ['hand'+S]).invert());const r=wR.copy(wL).invert().multiply(wH);
+  if(r.w<0)r.set(-r.x,-r.y,-r.z,-r.w);const tw=2*Math.atan2(r.x,r.w);wT.copy(wL).multiply(qb.setFromAxisAngle(X1,tw));wB.copy(wL).multiply(qb.setFromAxisAngle(X1,tw/2));setW(b['lower_t2'+S],p,wT,s);setW(b['lower_t1'+S],p,wB,s);setW(b['hand_h'+S],p,wT.slerp(wH,.5),s);
 }
 // пределы запястья, рад: к ладони, к тылу, к большому пальцу, к мизинцу
 export const LIM={fl:.42,ex:.46,ra:.23,ul:.44};
+// с ножом кисть свободна: рабочий ход настоящего запястья, а не хват двумя руками
+export const KLIM={fl:.80,ex:.80,ra:.36,ul:.55};
 const soft=(x,lo,hi)=>{const l=x>0?hi:lo,a=Math.abs(x)/l;return a<.55?x:Math.sign(x)*l*(.55+.45*Math.tanh((a-.55)/.45))};
-export const limitWrist=(fl,dv)=>[soft(fl,LIM.ex,LIM.fl),soft(dv,LIM.ul,LIM.ra)];
-// рука от первого лица: кисть (p, q) задана, предплечье идёт к локтю E, но никогда не ломает запястье; лишний поворот берут локоть и скрутка предплечья
-export function solveArm(b,side,p,q,E,Sh){
-  const S=SF(side),dh=q.clone().multiply(qa.copy(RQ['hand'+S]).invert()),F=V(side,0,0).applyQuaternion(dh),P=V(0,-1,0).applyQuaternion(dh),Th=V(0,0,1).applyQuaternion(dh),n=p.clone().sub(E).normalize();
-  const x=n.dot(F),y=n.dot(P),z=n.dot(Th),[fl,dv]=limitWrist(Math.atan2(-y,x),Math.atan2(-z,Math.hypot(x,y))),N=F.clone().multiplyScalar(Math.cos(dv)*Math.cos(fl)).addScaledVector(P,-Math.cos(dv)*Math.sin(fl)).addScaledVector(Th,-Math.sin(dv)).normalize();
-  const full=Q().setFromUnitVectors(F,N).multiply(dh),T1=V(0,0,1).applyQuaternion(full),T0=neutral(side,N);let tw=Math.atan2(N.dot(T0.clone().cross(T1)),T0.dot(T1));tw*=1-sm(2.1,3.1,Math.abs(tw));const low=Q().setFromAxisAngle(N,-tw).multiply(full);
-  const s=b['hand'+S].parent.matrixWorld.getMaxScaleOnAxis(),e=p.clone().add(RP['lowerarm'+S].clone().sub(RP['hand'+S]).multiplyScalar(s).applyQuaternion(low)),U=e.clone().sub(Sh).normalize(),up=Q().setFromUnitVectors(N,U).multiply(low),u0=RP['upperarm'+S].clone().sub(RP['lowerarm'+S]).multiplyScalar(s).applyQuaternion(up).add(e);
+const LW=[0,0];function limitWrist(fl,dv,L=LIM){LW[0]=soft(fl,L.ex,L.fl);LW[1]=soft(dv,L.ul,L.ra);return LW}
+// рука от первого лица: кисть (p, q) задана, предплечье идёт к локтю E, но никогда не ломает запястье; лишний поворот берут локоть и скрутка предплечья.
+// Все промежуточные величины — общие объекты: функция вызывается дважды за кадр
+const sH=Q(),sF=V(),sP=V(),sT=V(),sn=V(),sN=V(),sU=Q(),s1=V(),s0=V(),sx=V(),sl=Q(),se=V(),su=V(),sv=Q(),s2=V();
+export function solveArm(b,side,p,q,E,Sh,L=LIM){
+  const S=SF(side),dh=sH.copy(q).multiply(qa.copy(RQ['hand'+S]).invert()),F=sF.set(side,0,0).applyQuaternion(dh),P=sP.set(0,-1,0).applyQuaternion(dh),Th=sT.set(0,0,1).applyQuaternion(dh),n=sn.copy(p).sub(E).normalize();
+  const x=n.dot(F),y=n.dot(P),z=n.dot(Th);limitWrist(Math.atan2(-y,x),Math.atan2(-z,Math.hypot(x,y)),L);const fl=LW[0],dv=LW[1],N=sN.copy(F).multiplyScalar(Math.cos(dv)*Math.cos(fl)).addScaledVector(P,-Math.cos(dv)*Math.sin(fl)).addScaledVector(Th,-Math.sin(dv)).normalize();
+  const full=sU.setFromUnitVectors(F,N).multiply(dh),T1=s1.set(0,0,1).applyQuaternion(full),T0=neutral(side,N,s0);let tw=Math.atan2(N.dot(sx.crossVectors(T0,T1)),T0.dot(T1));tw*=1-sm(2.1,3.1,Math.abs(tw));const low=sl.setFromAxisAngle(N,-tw).multiply(full);
+  const s=b['hand'+S].parent.matrixWorld.getMaxScaleOnAxis(),e=se.copy(RP['lowerarm'+S]).sub(RP['hand'+S]).multiplyScalar(s).applyQuaternion(low).add(p),U=su.copy(e).sub(Sh).normalize(),up=sv.setFromUnitVectors(N,U).multiply(low),u0=s2.copy(RP['upperarm'+S]).sub(RP['lowerarm'+S]).multiplyScalar(s).applyQuaternion(up).add(e);
   setW(b['upperarm'+S],u0,up.multiply(RQ['upperarm'+S]),s);setW(b['lowerarm'+S],e,low.multiply(RQ['lowerarm'+S]),s);setW(b['hand'+S],p,q,s);wristHelpers(b,side);
 }
 // нейтральный поворот предплечья: большой палец смотрит вверх и чуть внутрь
-export function neutral(side,N){const t=V(side*.35,1,0);return t.addScaledVector(N,-t.dot(N)).normalize()}
+export function neutral(side,N,out=V()){out.set(side*.35,1,0);return out.addScaledVector(N,-out.dot(N)).normalize()}
 // кисть от предплечья: N — направление предплечья, fr — разворот (к ладони вверх +), wf — сгиб к ладони, wd — отклонение к большому пальцу
-export function handFrom(side,N,fr,wf,wd){
-  [wf,wd]=limitWrist(wf,wd);fr=soft(fr,1.55,1.6);const t=neutral(side,N).applyAxisAngle(N,-side*fr),p=(side<0?t.clone().cross(N):N.clone().cross(t)).normalize(),f=N.clone();qb.setFromAxisAngle(t,wf*-side);f.applyQuaternion(qb);p.applyQuaternion(qb);qb.setFromAxisAngle(p,wd*side);f.applyQuaternion(qb);return handQuat(side,f,p,Q());
+const ht=V(),hp=V(),hf=V();
+export function handFrom(side,N,fr,wf,wd,out=Q()){
+  limitWrist(wf,wd,KLIM);wf=LW[0];wd=LW[1];fr=soft(fr,1.55,1.6);const t=neutral(side,N,ht).applyAxisAngle(N,-side*fr),p=(side<0?hp.crossVectors(t,N):hp.crossVectors(N,t)).normalize(),f=hf.copy(N);qb.setFromAxisAngle(t,wf*-side);f.applyQuaternion(qb);p.applyQuaternion(qb);qb.setFromAxisAngle(p,wd*side);f.applyQuaternion(qb);return handQuat(side,f,p,out);
 }
 // ---------- предплечье от первого лица: голая рука (tools/blender/arm.py), у локтя — закатанный рукав в цвет одежды (sleeves.py)
 const SM={},SG={},cloth=c=>{const q=new T.Color(c),h={};q.getHSL(h);return q.setHSL(h.h,h.s*.62,h.l).multiplyScalar(1.35)};
 const sleeveMat=c=>SM[c]??=(()=>{const t=texOf('sleeve_loose');return detail(new T.MeshStandardMaterial({side:T.DoubleSide,map:t.c,normalMap:t.n,aoMap:t.o,roughnessMap:t.o,roughness:1,color:cloth(c)}),'fabric',11,6.4,.55)})();
 // кожа: свет чуть заходит за границу тени и краснеет — так просвечивает живая ткань
-const TONE='#c59377',skinMat=c=>SM['s'+c]??=(()=>{const t=texOf('arm'),k=new T.Color(c),b=new T.Color(TONE),m=new T.MeshPhysicalMaterial({map:t.c,normalMap:t.n,aoMap:t.o,roughnessMap:t.o,roughness:1,metalness:0,specularIntensity:.75,color:new T.Color(k.r/b.r,k.g/b.g,k.b/b.b)});
+const TONE='#c59377',skinMat=c=>SM['s'+c]??=(()=>{const t=texOf('arm'),k=new T.Color(c),b=new T.Color(TONE),m=new T.MeshPhysicalMaterial({map:t.c,normalMap:t.n,aoMap:t.o,roughnessMap:t.o,roughness:1,metalness:0,specularIntensity:.75,color:new T.Color(k.r/b.r*.84,k.g/b.g*.93,k.b/b.b*1.02)});
   m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS>0
-{float w=dot(normal,directionalLights[0].direction);reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vec3(.10,.03,.016)*smoothstep(-.34,.05,w)*smoothstep(.5,.0,w);}
+{float w=dot(normal,directionalLights[0].direction);reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vec3(.075,.028,.018)*smoothstep(-.34,.05,w)*smoothstep(.5,.0,w);}
 #endif`)};m.customProgramCacheKey=()=>'skin';return m})();
 export function addArms(b,root,bm,{skin=TONE,c='#8a7352'}={},sh){
   for(const side of[1,-1]){const S=SF(side),h=RP['hand'+S],H=helperBones(b,S);for(const[B,k,m]of[[DA,'arm',skinMat(skin)],[DS,'rolled',sleeveMat(c)]]){const sk=new T.Skeleton(B.bones.map(n=>b[n+S]),B.bones.map(n=>(H[n]||RM[n+S]).clone().invert())),o=new T.SkinnedMesh(SG[k+side]??=geo(B,B.g[k],{mirror:side<0,at:[h.x,h.y,h.z]}),m);o.frustumCulled=false;o.receiveShadow=true;o.castShadow=!!sh;root.add(o);o.bind(sk,bm)}}
 }
 // ---------- хват. Система кисти: F — вдоль пальцев, P — из ладони, T — к большому пальцу
-const Bm=(f,p)=>{const F=f.clone().normalize(),P=p.clone().addScaledVector(F,-p.dot(F)).normalize();return new T.Matrix4().makeBasis(F,P,F.clone().cross(P))},m1=new T.Matrix4(),m2=new T.Matrix4();
+const bf=V(),bp=V(),bt=V(),basis=(f,p,m)=>{bf.copy(f).normalize();bp.copy(p).addScaledVector(bf,-p.dot(bf)).normalize();return m.makeBasis(bf,bp,bt.crossVectors(bf,bp))},Bm=(f,p)=>basis(f,p,new T.Matrix4()),m1=new T.Matrix4(),m2=new T.Matrix4(),HI={};
 export function handFrame(side,F,P){const f=F.clone().normalize(),p=P.clone().addScaledVector(f,-P.dot(f)).normalize(),t=f.clone().cross(p).multiplyScalar(side>0?-1:1);return{F:f,P:p,T:t}}
-export function handQuat(side,F,P,out){m1.copy(Bm(F,P));m2.copy(Bm(V(side,0,0),V(0,-1,0))).invert();return out.setFromRotationMatrix(m1.multiply(m2)).multiply(RQ['hand'+(side>0?'_l':'_r')])}
+export function handQuat(side,F,P,out){return out.setFromRotationMatrix(basis(F,P,m1).multiply(HI[side]??=Bm(V(side,0,0),V(0,-1,0)).invert())).multiply(RQ['hand'+(side>0?'_l':'_r')])}
 const Zax=V(0,0,1),qa=Q(),qb=Q();
 export const THUMB={d0:V(1,0,0),p0:V(0,-1,0)};
 // углы пальцев → локальные повороты костей; pose: {i,m,r,p:[пястный,средний,конечный], s:развод, t:{d,p,f}}
+// постоянные величины сустава: имя кости и её помощника, исходный поворот от родителя, оси сгиба и разводки
+const JC={},hx=nm=>nm.slice(0,-2)+'x'+nm.slice(-2),fR=Q(),fD=V(),fP=V();
+function joints(side){const S=side>0?'_l':'_r',c={f:[],t:[]},ax=(v,rq)=>v.clone().applyQuaternion(rq.clone().invert());
+  FN.forEach((n,i)=>{for(let k=0;k<3;k++){const nm=`${n}_0${k+1}${S}`,rq=RQ[nm];if(rq)c.f.push({nm,hx:hx(nm),n:n[0],i,k,rel:RQ[k?`${n}_0${k}${S}`:'hand'+S].clone().invert().multiply(rq),ax:ax(Zax,rq),sp:ax(V(0,1,0),rq)})}});
+  const W=v=>V(side*v.x,v.y,v.z),d0=W(THUMB.d0),p0=W(THUMB.p0),a=d0.clone().cross(p0).normalize();c.b0=Bm(d0,p0).invert();c.hi=RQ['hand'+S].clone().invert();for(const k of[1,2,3]){const nm=`thumb_0${k}${S}`,rq=RQ[nm];c.t.push({nm,hx:hx(nm),rq,rel:k>1?RQ[`thumb_0${k-1}${S}`].clone().invert().multiply(rq):null,ax:ax(a,rq)})}return c}
 export function fingers(b,side,pose){
-  const S=side>0?'_l':'_r';
-  FN.forEach((n,i)=>{const a=pose[n[0]]||pose.m;for(let k=0;k<3;k++){const nm=`${n}_0${k+1}${S}`,o=b[nm];if(!o)continue;const rq=RQ[nm],par=RQ[k?`${n}_0${k}${S}`:'hand'+S],ax=Zax.clone().applyQuaternion(qa.copy(rq).invert());o.quaternion.copy(qa.copy(par).invert().multiply(rq));if(!k&&pose.s){const sp=V(0,1,0).applyQuaternion(qb.copy(rq).invert());o.quaternion.multiply(qb.setFromAxisAngle(sp,(1.5-i)*pose.s*-side))}o.quaternion.multiply(qb.setFromAxisAngle(ax,a[k]*-side));half(b,nm,o)}});
-  const t=pose.t;if(!t)return;const W=v=>V(side*v.x,v.y,v.z),d0=W(THUMB.d0),p0=W(THUMB.p0),R=Q().setFromRotationMatrix(m1.copy(Bm(W(t.d),W(t.p))).multiply(m2.copy(Bm(d0,p0)).invert())),n1='thumb_01'+S;
-  b[n1].quaternion.copy(qa.copy(RQ['hand'+S]).invert()).multiply(R).multiply(RQ[n1]);half(b,n1,b[n1]);const ax=d0.clone().cross(p0).normalize();
-  for(const k of[2,3]){const nm=`thumb_0${k}${S}`,rq=RQ[nm];b[nm].quaternion.copy(qa.copy(RQ[`thumb_0${k-1}${S}`]).invert().multiply(rq)).multiply(qb.setFromAxisAngle(ax.clone().applyQuaternion(qa.copy(rq).invert()),t.f[k-2]));half(b,nm,b[nm])}
+  const c=JC[side]??=joints(side);for(const j of c.f){const o=b[j.nm];if(!o)continue;const q=qa.copy(j.rel);if(!j.k&&pose.s)q.multiply(qb.setFromAxisAngle(j.sp,(1.5-j.i)*pose.s*-side));o.quaternion.copy(q.multiply(qb.setFromAxisAngle(j.ax,(pose[j.n]||pose.m)[j.k]*-side)));half(b,j.hx,o)}
+  const t=pose.t;if(!t)return;fR.setFromRotationMatrix(basis(fD.set(side*t.d.x,t.d.y,t.d.z),fP.set(side*t.p.x,t.p.y,t.p.z),m1).multiply(c.b0));const j=c.t[0];b[j.nm].quaternion.copy(c.hi).multiply(fR).multiply(j.rq);half(b,j.hx,b[j.nm]);
+  for(let k=1;k<3;k++){const j=c.t[k];b[j.nm].quaternion.copy(qa.copy(j.rel).multiply(qb.setFromAxisAngle(j.ax,t.f[k-1])));half(b,j.hx,b[j.nm])}
 }
 // помощник сустава: половина поворота кости от исходного
-function half(b,nm,o){const x=b[nm.slice(0,-2)+'x'+nm.slice(-2)];if(x)x.quaternion.copy(o.userData.q0).slerp(o.quaternion,.5)}
+function half(b,nm,o){const x=b[nm];if(x)x.quaternion.copy(o.userData.q0).slerp(o.quaternion,.5)}
 // толщина фаланг в перчатке относительно замера по костям: подушечки выступают сильнее всего
 const FAT=[.96,1.0,1.10];
 // подобрать сгибы: каждая фаланга сгибается, пока не коснётся предмета. sdf — в системе кисти (вдоль пальцев, вверх, к большому)

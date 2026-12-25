@@ -1,5 +1,5 @@
 // Собственные модели ножей. Клинок смотрит вдоль +X, верх +Y, начало координат у гарды; размеры в метрах.
-import * as T from 'three';import {toCreasedNormals} from '/addons/utils/BufferGeometryUtils.js';import {pbr} from './tex.js';
+import * as T from 'three';import {toCreasedNormals,mergeGeometries} from '/addons/utils/BufferGeometryUtils.js';import {pbr} from './tex.js';
 const V2=(x,y)=>new T.Vector2(x,y),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),cl=x=>x<0?0:x>1?1:x,mix=(a,b,k)=>a+(b-a)*k,sm=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
 export const KM={};
 // красное покрытие клинка: свой рисунок из угловатых граней разной густоты и тонкая шлифовка
@@ -11,10 +11,20 @@ function crimson(c,ro,me,base='#b3282e'){const W=1024,H=660,cv=document.createEl
   for(let i=0;i<34;i++){const x=R()*W,y=R()*H,l=60+R()*150,w=30+R()*80,a=-.55+R()*.5+(R()<.3?1.5:0),n=4+(R()*2|0);g.save();g.translate(x,y);g.rotate(a);g.beginPath();for(let k=0;k<n;k++){const t=k/n*6.283+R()*.5;g[k?'lineTo':'moveTo'](Math.cos(t)*l,Math.sin(t)*w)}g.closePath();g.fillStyle=['rgba(86,12,18,.62)','rgba(120,20,26,.55)','rgba(214,58,62,.45)','rgba(150,28,34,.6)'][R()*4|0];g.fill();g.restore()}
   for(let i=0;i<900;i++){g.fillStyle=R()<.5?'rgba(0,0,0,.045)':'rgba(255,190,190,.04)';g.fillRect(R()*W,R()*H,40+R()*260,1)}
   const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return new T.MeshStandardMaterial({color:c,map:t,metalness:me,roughness:ro})}
+// металл: рельеф из тысяч штрихов. satin — шлифовка поперёк клинка, wash — матовое полотно в мелких рисках, coat — зернистое покрытие
+const MT={};function grain(kind){if(MT[kind])return MT[kind];const W=512,h=new Float32Array(W*W);let q={satin:31,wash:57,coat:83}[kind];const R=()=>(q=q*16807%2147483647)/2147483647;
+  if(kind==='coat')for(let i=0;i<W*W;i++)h[i]=(R()-.5)*1.1;
+  for(let i=0,n={satin:15000,wash:5200,coat:700}[kind];i<n;i++){const a=kind==='satin'?Math.PI/2+(R()-.5)*.03:R()*Math.PI,l=kind==='satin'?40+R()*330:5+R()*R()*70,d=(R()-.5)*(kind==='satin'?.62:R()<.06?1.9:.85),c=Math.cos(a),e=Math.sin(a);let x=R()*W,y=R()*W;for(let k=0;k<l;k++){h[((y|0)&511)*W+((x|0)&511)]+=d*Math.min(1,k/6,(l-k)/6);x=(x+c+W)%W;y=(y+e+W)%W}}
+  const mk=(f,srgb)=>{const cv=document.createElement('canvas');cv.width=cv.height=W;const g=cv.getContext('2d'),im=g.createImageData(W,W),d=im.data;for(let y=0;y<W;y++)for(let x=0;x<W;x++){const i=y*W+x;f(d,i*4,h[i],h[y*W+(x+1&511)]-h[y*W+(x-1&511)],h[(y+1&511)*W+x]-h[(y-1&511)*W+x]);d[i*4+3]=255}g.putImageData(im,0,0);const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;if(srgb)t.colorSpace=T.SRGBColorSpace;return t};
+  return MT[kind]={map:mk((d,i,v)=>{d[i]=d[i+1]=d[i+2]=238+v*9},1),normalMap:mk((d,i,v,a,b)=>{d[i]=128-a*46;d[i+1]=128+b*46;d[i+2]=255}),roughnessMap:mk((d,i,v)=>{d[i]=d[i+2]=255;d[i+1]=196+v*30})}}
+const metal=(kind,color,rough,n=.5,o={})=>new T.MeshStandardMaterial({color,metalness:1,roughness:rough,...grain(kind),normalScale:new T.Vector2(n,n),...o});
+// гравировка: одна картинка на все ножи, строка на нож. Надписи свои
+const MARK=['VOLTLINE','VL-M9  0417','ШТЫК  5841','КЛЫК  Х-9','ЖАЛО  148','VL · 1891','VOLTLINE  104','VL-01'];
+function marks(){const cv=document.createElement('canvas');cv.width=512;cv.height=64*MARK.length;const g=cv.getContext('2d');g.fillStyle='#fff';g.font='700 58px "Sofia Sans Condensed","Arial Narrow",sans-serif';g.textAlign='center';g.textBaseline='middle';MARK.forEach((t,i)=>g.fillText(t,256,i*64+34));const t=new T.CanvasTexture(cv);t.anisotropy=8;return new T.MeshStandardMaterial({color:'#17191c',alphaMap:null,map:t,transparent:true,opacity:.72,metalness:.4,roughness:.7,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})}
 export function knifeMats(){
   const s=(c,m,r)=>new T.MeshStandardMaterial({color:c,metalness:m,roughness:r});
-  Object.assign(KM,{KSteel:pbr('steel','#c3c7cc',{roughness:.62}),KDark:pbr('steel','#5b5f66',{roughness:.8}),KEdge:s('#e4e7ea',1,.17),KDamask:pbr('damask','#d5d8dd',{roughness:.7}),KG10:pbr('g10','#26282b',{metalness:0}),KTeal:pbr('g10','#2f5f5b',{metalness:0}),KWood:pbr('stockwood','#7b4527',{metalness:0,roughness:.75}),KCord:pbr('fabric','#3d3a33',{metalness:0}),KBrass:s('#9a7434',1,.44),KPin:s('#8fa6bd',1,.25),KFrame:pbr('steel','#8d9299',{roughness:.7}),KHole:s('#0a0b0c',0,.9),
-    KBlack:pbr('g10','#2a2b2f',{roughness:.52,metalness:.72}),KAmber:pbr('steel','#e8921f',{roughness:.42}),KTemper:pbr('steel','#ffffff',{roughness:.44,vertexColors:true}),KPoly:pbr('g10','#2b2f2c',{metalness:0,roughness:.95}),KOlive:pbr('g10','#4a5038',{metalness:0,roughness:.95}),KBlue:pbr('steel','#46759c',{roughness:.5}),KGrind:pbr('steel','#eef1f4',{roughness:.40}),KRed:s('#c4454a',.85,.28),KCrimson:crimson('#d2c6c6',.36,.66,'#b8343a'),KCrimsonB:crimson('#ffffff',.22,.40,'#e8636a'),KBone:bone(),KMold:pbr('g10','#25272b',{metalness:0,roughness:.9}),KWall:new T.MeshStandardMaterial({color:'#9aa0a6',metalness:1,roughness:.35,side:T.DoubleSide}),KInk:new T.MeshStandardMaterial({color:'#1c1210',metalness:.6,roughness:.5,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})});
+  Object.assign(KM,{KSteel:metal('wash','#858b92',.54),KDark:metal('coat','#5a5e65',.6,.32),KForge:metal('coat','#54575c',.62,.7),KEdge:s('#eef1f3',1,.2),KMark:marks(),KDamask:pbr('damask','#d5d8dd',{roughness:.7}),KG10:pbr('g10','#26282b',{metalness:0}),KTeal:pbr('g10','#2f5f5b',{metalness:0}),KWood:pbr('stockwood','#5a2f1b',{metalness:0,roughness:.62}),KCord:pbr('fabric','#3d3a33',{metalness:0}),KBrass:metal('wash','#86662f',.5,.4),KPin:s('#8fa6bd',1,.25),KFrame:metal('satin','#848a91',.5,.4),KHole:s('#0a0b0c',0,.9),
+    KBlack:pbr('g10','#2a2b2f',{roughness:.52,metalness:.72}),KAmber:metal('satin','#d8851c',.42,.35),KTemper:metal('satin','#ffffff',.42,.4,{vertexColors:true}),KPoly:pbr('g10','#2b2f2c',{metalness:0,roughness:.95}),KOlive:pbr('g10','#4a5038',{metalness:0,roughness:.95}),KBlue:pbr('steel','#46759c',{roughness:.5}),KGrind:metal('satin','#bcc1c6',.42,.5),KRed:s('#c4454a',.85,.28),KCrimson:crimson('#d2c6c6',.36,.66,'#b8343a'),KCrimsonB:crimson('#ffffff',.22,.40,'#e8636a'),KBone:bone(),KMold:pbr('g10','#25272b',{metalness:0,roughness:.9}),KWall:new T.MeshStandardMaterial({color:'#9aa0a6',metalness:1,roughness:.35,side:T.DoubleSide}),KInk:new T.MeshStandardMaterial({color:'#1c1210',metalness:.6,roughness:.5,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})});
 }
 function boxUV(g,s){const p=g.attributes.position,n=g.attributes.normal,u=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){const a=Math.abs(n.getX(i)),b=Math.abs(n.getY(i)),c=Math.abs(n.getZ(i)),x=p.getX(i),y=p.getY(i),z=p.getZ(i);u[i*2]=(a>b&&a>c?z:x)/s;u[i*2+1]=(b>a&&b>c?z:y)/s}g.setAttribute('uv',new T.BufferAttribute(u,2));return g}
 const mesh=(g,m,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{const o=new T.Mesh(g,KM[m]);o.userData.m=m;o.castShadow=true;o.position.set(x,y,z);o.rotation.set(rx,ry,rz);return o};
@@ -27,14 +37,16 @@ const SEC={
   heavy:[[0,.45],[.06,.8],[.10,1],[.52,1],[.56,.94],[.93,.16],[1,0]],
   swedge:[[0,.12],[.1,.55],[.2,1],[.5,1],[.91,.18],[1,0]],
 };
-function blade(spine,edge,th,sec,n=64,uv=.11,tone,notch,grind){ // spine(s), edge(s) → [x,y]
-  const S=SEC[sec],m=S.length,P=[],E=[],B=[],ring=s=>{const a=spine(s),b=edge(s),t=th*(typeof s==='number'?1-.45*sm(.55,1,s):1),r=[],cut=notch?notch(s)/Math.hypot(a[0]-b[0],a[1]-b[1]):0,v=i=>cut?Math.max(S[i][0],cut+i*.004):S[i][0];for(let i=0;i<m;i++)r.push([mix(a[0],b[0],v(i)),mix(a[1],b[1],v(i)),t*(cut&&v(i)>S[i][0]?(i?1:.8):S[i][1])]);for(let i=m-2;i>0;i--)r.push([mix(a[0],b[0],v(i)),mix(a[1],b[1],v(i)),-r[i][2]]);return r},c=2*m-2;
+// ric — [начало, конец] перехода от толстой пятки к спуску; ful — где дол начинается и сходит на нет; grind — спуск отдельным материалом
+function blade(spine,edge,th,sec,{n=64,uv=.07,tone,notch,grind=1,ric,ful}={}){ // spine(s), edge(s) → [x,y]
+  const S=SEC[sec],m=S.length,P=[],E=[],B=[],dag=sec==='dagger',pl=x=>ric?sm(ric[0],ric[1],x):1,ring=s=>{const a=spine(s),b=edge(s),t=th*(typeof s==='number'?1-.45*sm(.55,1,s):1),r=[],cut=notch?notch(s)/Math.hypot(a[0]-b[0],a[1]-b[1]):0,v=i=>cut?Math.max(S[i][0],cut+i*.004):S[i][0],kr=pl(a[0]),kf=ful?sm(ful[0],ful[1],a[0])*(1-sm(ful[2],ful[3],a[0])):1,
+    h=i=>{let q=S[i][1];if((i===3||i===4)&&(dag||sec==='fuller'))q=mix(1,q,kf);if(i===m-2||(dag&&i===1))q=mix(.88,q,kr);return q};for(let i=0;i<m;i++)r.push([mix(a[0],b[0],v(i)),mix(a[1],b[1],v(i)),t*(cut&&v(i)>S[i][0]?(i?1:.8):h(i))]);for(let i=m-2;i>0;i--)r.push([mix(a[0],b[0],v(i)),mix(a[1],b[1],v(i)),-r[i][2]]);return r},c=2*m-2;
   const R=[];for(let i=0;i<=n;i++)R.push(ring(i/n));
-  for(let i=0;i<n;i++)for(let j=0;j<c;j++){const k=(j+1)%c,a=R[i][j],b=R[i][k],d=R[i+1][j],f=R[i+1][k],e=j===m-2||j===m-1||(sec==='dagger'&&(j===0||j===c-1));(e?E:grind&&(j===m-3||j===m)?B:P).push(...a,...b,...d,...d,...b,...f)}
+  for(let i=0;i<n;i++)for(let j=0;j<c;j++){const k=(j+1)%c,a=R[i][j],b=R[i][k],d=R[i+1][j],f=R[i+1][k],on=pl((R[i][0][0]+R[i+1][0][0])/2)>.5,e=on&&(j===m-2||j===m-1||(dag&&(j===0||j===c-1))),g=grind&&((on&&(j===m-3||j===m||(dag&&(j===1||j===c-2))))||(!dag&&!notch&&(j===0||j===c-1)));(e?E:g?B:P).push(...a,...b,...d,...d,...b,...f)}
   for(let j=1;j+1<c;j++)P.push(...R[0][0],...R[0][j+1],...R[0][j]);
-  const mk=(a,s)=>{let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.computeVertexNormals();g=toCreasedNormals(g,.085);const p=g.attributes.position,u=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){u[i*2]=p.getX(i)/s;u[i*2+1]=p.getY(i)/s}g.setAttribute('uv',new T.BufferAttribute(u,2));if(tone){const c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++)tone(p.getX(i),p.getY(i)).toArray(c,i*3);g.setAttribute('color',new T.BufferAttribute(c,3))}return g};return[mk(P,uv),mk(E,uv),grind&&mk(B,uv)];
+  const mk=(a,s)=>{let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.computeVertexNormals();g=toCreasedNormals(g,.2);const p=g.attributes.position,u=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){u[i*2]=p.getX(i)/s;u[i*2+1]=p.getY(i)/s}g.setAttribute('uv',new T.BufferAttribute(u,2));if(tone){const c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++)tone(p.getX(i),p.getY(i)).toArray(c,i*3);g.setAttribute('color',new T.BufferAttribute(c,3))}return g};return[mk(P,uv),mk(E,uv),grind&&mk(B,uv)];
 }
-const addBlade=(o,b,m)=>{o.add(mesh(b[0],m),mesh(b[1],'KEdge'));if(b[2])o.add(mesh(b[2],'KGrind'))};
+const addBlade=(o,b,m,gm='KGrind')=>{o.add(mesh(b[0],m),mesh(b[1],'KEdge'));if(b[2])o.add(mesh(b[2],gm))};
 const spl=pts=>{const c=new T.CatmullRomCurve3(pts.map(p=>V(p[0],p[1])),false,'centripetal');return s=>{const p=c.getPoint(cl(s));return[p.x,p.y]}},lin=pts=>s=>{const x=mix(pts[0][0],pts.at(-1)[0],s);for(let i=1;i<pts.length;i++)if(x<=pts[i][0]+1e-9){const a=pts[i-1],b=pts[i],k=(x-a[0])/(b[0]-a[0]||1);return[x,mix(a[1],b[1],k)]}return pts.at(-1)};
 // пластина рукояти по контуру, со скруглённой фаской и вырезами
 function slab(pts,d,bev,m,z=0,holes=[],curve=true,uv=.07){
@@ -42,7 +54,19 @@ function slab(pts,d,bev,m,z=0,holes=[],curve=true,uv=.07){
   for(const h of holes){const p=new T.Path();if(h.length===3)p.absarc(h[0],h[1],h[2],0,Math.PI*2);else{const[x,y,w,r]=h;p.absarc(x+w/2,y,r,-Math.PI/2,Math.PI/2);p.absarc(x-w/2,y,r,Math.PI/2,Math.PI*1.5)}s.holes.push(p)}
   let g=new T.ExtrudeGeometry(s,{depth:d,bevelThickness:bev,bevelSize:bev,bevelOffset:-bev,bevelSegments:4,curveSegments:20});g.translate(0,0,-d/2);g=boxUV(toCreasedNormals(g,.7),uv);return mesh(g,m,0,0,z);
 }
-const pin=(o,m,x,y,r,w)=>{o.add(mesh(new T.CylinderGeometry(r,r,w,24),m,x,y,0,Math.PI/2));o.add(mesh(new T.CylinderGeometry(r*.45,r*.45,w+.0006,6),'KHole',x,y,0,Math.PI/2))};
+// винт: точёная головка и шестилучевой шлиц, z — плоскость накладки со знаком стороны
+const STAR=(()=>{const s=new T.Shape();for(let i=0;i<36;i++){const a=i/36*6.28318,r=.80+.20*Math.cos(a*6);s[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}return s})();
+function bolt(o,x,y,z,r,h=.0010,m='KPin'){const k=Math.sign(z),hd=mesh(new T.LatheGeometry([[0,-.0012],[r,-.0012],[r,h*.55],[r*.84,h],[0,h]].map(p=>V2(...p)),28),m,x,y,z,k*Math.PI/2);hd.geometry=toCreasedNormals(hd.geometry,.4);const st=mesh(new T.ShapeGeometry(STAR),'KHole',x,y,z+k*(h+.00006),0,k<0?Math.PI:0);st.geometry.scale(r*.52,r*.52,1);st.castShadow=false;o.add(hd,st)}
+// жгут вдоль кривой: f(t) → [центр, наружу]; rw, rt — полуширина и полутолщина
+function strand(f,n,seg,rw,rt,m){const P=[],U=[],I=[],q=V(),b=V();let len=0,pr=null;for(let i=0;i<=n;i++){const t=i/n,[c,u]=f(t),[d]=f(Math.min(1,t+.002)),[e]=f(Math.max(0,t-.002));q.copy(d).sub(e).normalize();b.crossVectors(q,u).normalize();u.crossVectors(b,q);if(pr)len+=c.distanceTo(pr);pr=c;for(let j=0;j<=seg;j++){const a=j/seg*6.28319,x=Math.cos(a)*rw,y=Math.sin(a)*rt;P.push(c.x+b.x*x+u.x*y,c.y+b.y*x+u.y*y,c.z+b.z*x+u.z*y);U.push(len/.02,j/seg*.6)}}
+  for(let i=0;i<n;i++)for(let j=0;j<seg;j++){const a=i*(seg+1)+j,d=a+seg+1;I.push(a,a+1,d,a+1,d+1,d)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return mesh(g,m)}
+// скруглённый прямоугольник в полярном угле: 1 — овал, больше — квадратнее
+const sq=(a,p)=>1/Math.pow(Math.pow(Math.abs(Math.cos(a)),p)+Math.pow(Math.abs(Math.sin(a)),p),1/p);
+// надпись на клинке с обеих сторон: k — строка MARK, h — высота строки
+function mark(o,k,x,y,z,h){for(const s of[-1,1]){const g=new T.PlaneGeometry(h*12,h*1.5),u=g.attributes.uv,n=MARK.length;for(let i=0;i<4;i++)u.setY(i,1-(k+1-u.getY(i))/n);const q=mesh(g,'KMark',x,y,s*(z+.00004),0,s<0?Math.PI:0);q.castShadow=false;q.userData.soft=1;o.add(q)}}
+// детали одного материала внутри одной части — в один меш: меньше вызовов отрисовки
+export function pack(o){for(const c of[...o.children])if(!c.isMesh)pack(c);const L=new Map();for(const c of o.children)if(c.isMesh&&!c.children.length){const k=c.material.uuid+c.castShadow+!!c.userData.soft;L.has(k)?L.get(k).push(c):L.set(k,[c])}
+  for(const l of L.values()){const a=l[0],col=a.material.vertexColors,G=l.map(q=>{q.updateMatrix();let g=q.geometry.index?q.geometry.toNonIndexed():q.geometry.clone();for(const n of Object.keys(g.attributes))if(!['position','normal','uv'].includes(n)&&!(col&&n==='color'))g.deleteAttribute(n);if(!g.attributes.uv)g.setAttribute('uv',new T.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));return g.applyMatrix4(q.matrix)}),r=new T.Mesh(l.length>1?mergeGeometries(G):G[0],a.material);r.castShadow=a.castShadow;r.userData={...a.userData};for(const q of l){o.remove(q);q.geometry.dispose()}o.add(r)}return o}
 // рукоять-лофт: сечения вдоль X; f(t,a) → [x, полувысота, полуширина, сдвиг по y]
 function grip(f,n,seg,m,uv=.06){const P=[],U=[],I=[];for(let i=0;i<=n;i++)for(let j=0;j<=seg;j++){const a=j/seg*6.28319,[x,h,w,y=0]=f(i/n,a);P.push(x,y+Math.sin(a)*h,Math.cos(a)*w);U.push(x/uv,a*.012/uv)}for(let i=0;i<n;i++)for(let j=0;j<seg;j++){const a=i*(seg+1)+j,b=a+seg+1;I.push(a,b,a+1,a+1,b,b+1)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return mesh(g,m)}
 // пластина по готовому контуру с вырезами-контурами
@@ -81,66 +105,77 @@ const sketch=(ox,oy,a,k,dy=0)=>(px,py)=>{const c=Math.cos(a),s=Math.sin(a),x=px-
 const SERP_DY=-.0146; // сдвиг, чтобы середина рукояти легла в ладонь
 const circle=(x,y,r,n=48)=>Array.from({length:n},(_,i)=>[x+Math.cos(i/n*6.28318)*r,y+Math.sin(i/n*6.28318)*r]);
 export const KNIFE={
-  blade(o){ // штык: узкий клинок с долом, кольцо на крестовине, ребристая рукоять
+  blade(o){ // штык: узкий клинок с долом, крестовина поперёк с кольцом под ствол, накладки на винтах, пята с защёлкой
     const L=.158,sy=byX([[0,.0112],[.05,.0114],[.100,.0112],[.112,.0106]],[[.112,.0106],[.130,.0060],[.146,.0030],[L,.0012]]),ey=byX([[0,-.0108],[.004,-.0114],[.09,-.0118],[.118,-.0104],[.142,-.0056],[L,.0008]]);
-    addBlade(o,blade(s=>[s*L,sy(s*L)],s=>[s*L,ey(s*L)],.0027,'fuller',90,.31),'KSteel');
-    o.add(plate([[-.0085,-.0190],[-.0010,-.0205],[.0015,-.0170],[.0018,.0170],[-.0010,.0200],[-.0085,.0190]],.0115,.0016,'KDark',0,[]),ring(.0088,.0021,'KDark',-.0040,.0285));o.add(mesh(new T.BoxGeometry(.0068,.0060,.0066),'KDark',-.0042,.0205,0));
-    o.add(grip((t,a)=>{const x=-.0085-t*.0965,r=.5+.5*Math.cos((t*.0965/.0058)*Math.PI*2),e=sm(0,.05,t)*(1-sm(.95,1,t)),b=.0118+.0012*Math.sin(t*3.14)+.0010*r*e;return[x,b*1.06,b*.84]},190,40,'KPoly',.05));
-    for(const z of[-1,1])o.add(plate([[-.030,-.0036],[-.078,-.0036],[-.078,.0036],[-.030,.0036]],.0012,.0004,'KDark',z*.0110));
-    o.add(plate([[-.1050,-.0128],[-.1190,-.0142],[-.1255,-.0100],[-.1265,.0060],[-.1215,.0132],[-.1050,.0128]],.0148,.0022,'KDark'));o.add(mesh(new T.CylinderGeometry(.0036,.0036,.0204,24),'KPin',-.1155,-.0010,0,Math.PI/2));o.add(plate([[-.1275,.0020],[-.1190,.0024],[-.1190,.0062],[-.1275,.0058]],.0056,.0004,'KHole'));
+    addBlade(o,blade(s=>[s*L,sy(s*L)],s=>[s*L,ey(s*L)],.0029,'fuller',{n:120,ric:[.008,.013],ful:[.014,.024,.104,.120]}),'KSteel');mark(o,2,.0290,-.0030,.0029,.0034);
+    const G=[],arc=(cx,cy,r,a,b,n)=>{for(let i=0;i<=n;i++){const t=mix(a,b,i/n);G.push([cx+Math.cos(t)*r,cy+Math.sin(t)*r])}};arc(0,.0305,.0116,-1.0,Math.PI+1.0,36);G.push([-.0060,.0165],[-.0088,.0110],[-.0094,-.0060],[-.0076,-.0170],[-.0052,-.0212]);arc(0,-.0222,.0042,Math.PI+.3,2*Math.PI-.3,10);G.push([.0052,-.0212],[.0076,-.0170],[.0094,-.0060],[.0088,.0110],[.0060,.0165]);
+    const g=plate(G,.0036,.0012,'KDark',0,[circle(0,.0305,.0084)]);g.rotation.y=Math.PI/2;g.position.x=-.0036;o.add(g);
+    const RR=(a,p=2.9)=>sq(a,p);o.add(grip((t,a)=>[-.0060-t*.0042,(.0126-.0006*t)*RR(a),(.0106-.0004*t)*RR(a)],3,44,'KDark',.07));
+    // накладки: девять косых канавок по бокам, шов сверху и снизу
+    o.add(grip((t,a)=>{const x=-.0095-t*.0955,f=(t*11.5+.35*Math.sin(a)*Math.sign(Math.cos(a)))%1,side=sm(.30,.52,Math.abs(Math.cos(a)))*sm(.05,.09,t)*(1-sm(.91,.95,t)),gr=(1-sm(.06,.20,Math.abs(f-.5)))*side,seam=1-sm(.02,.07,Math.abs(Math.cos(a))),b=.0117+.0013*Math.sin(t*3.14)-.0010*gr-.0007*seam;return[x,b*1.05*RR(a),b*.86*RR(a)]},170,60,'KPoly',.05));
+    for(const z of[-1,1])for(const x of[-.0185,-.0955])bolt(o,x,0,z*(x>-.05?.0107:.0104),.0032,.0008,'KDark');
+    o.add(plate([[-.1050,-.0128],[-.1190,-.0142],[-.1255,-.0100],[-.1265,.0060],[-.1215,.0132],[-.1050,.0128]],.0148,.0022,'KDark'));for(const z of[-1,1]){o.add(mesh(new T.CylinderGeometry(.0040,.0044,.0014,28),'KFrame',-.1155,-.0010,z*.0100,Math.PI/2),mesh(new T.CylinderGeometry(.0026,.0026,.0004,24),'KHole',-.1155,-.0010,z*.0108,Math.PI/2))}o.add(plate([[-.1282,.0016],[-.1180,.0020],[-.1180,.0066],[-.1282,.0062]],.0060,.0003,'KHole'));
   },
   tesak(o){ // М9: широкий клинок со срезанным острием, зубья по обуху, окно у острия, кольцо под ствол
     const L=.172,sy=byX([[0,.0160],[.05,.0162],[.092,.0160]],[[.092,.0160],[.112,.0118],[.135,.0076],[.155,.0046],[L,.0022]]),ey=byX([[0,-.0152],[.0155,-.0152]],[[.0155,-.0152],[.0185,-.0168],[.075,-.0172],[.108,-.0164],[.134,-.0128],[.155,-.0066],[L,.0018]]);
-    windows(o,blade(s=>[s*L,sy(s*L)],s=>[s*L,ey(s*L)],.0031,'heavy',460,.33,null,saw(.016/L,.090/L,8,.0044),true),'KDark',[[.1170,.0022,.0056,.0032,-.12]],()=>.0030);
+    windows(o,blade(s=>[s*L,sy(s*L)],s=>[s*L,ey(s*L)],.0031,'heavy',{n:460,notch:saw(.016/L,.090/L,8,.0044),ric:[.0165,.0205]}),'KDark',[[.1170,.0022,.0056,.0032,-.12]],()=>.0030);mark(o,1,.0270,-.0010,.0031,.0036);
     // крестовина стоит поперёк клинка, кольцо надевается на ствол
     const G=[],arc=(cx,cy,r,a,b,n)=>{for(let i=0;i<=n;i++){const t=mix(a,b,i/n);G.push([cx+Math.cos(t)*r,cy+Math.sin(t)*r])}};arc(0,.0372,.0138,-1.05,Math.PI+1.05,40);G.push([-.0072,.0190],[-.0098,.0120],[-.0104,-.0040],[-.0086,-.0170]);arc(0,-.0235,.0070,Math.PI,2*Math.PI,16);G.push([.0086,-.0170],[.0104,-.0040],[.0098,.0120],[.0072,.0190]);
     const g=plate(G,.0040,.0012,'KDark',0,[circle(0,.0372,.0102)]);g.rotation.y=Math.PI/2;g.position.x=-.0040;o.add(g);o.add(plate([[.0000,-.0300],[.0062,-.0318],[.0082,-.0294],[.0068,-.0268],[.0000,-.0244]],.0076,.0012,'KDark'));
     // рукоять: шесть широких поясов с продольной насечкой
-    o.add(grip((t,a)=>{const n=t*6,f=n-Math.floor(n),d=Math.min(f,1-f),gr=n<.4||n>5.6?0:1-sm(.03,.10,d),e=sm(0,.03,t)*(1-sm(.97,1,t)),b=.0131+.0011*Math.sin(t*3.14)-.0013*gr+.00045*Math.sign(Math.sin(a*16))*sm(.14,.2,d)*(Math.abs(Math.cos(a))>.35?1:0)*e;return[-.0075-t*.0985,b*1.06,b*.97]},300,120,'KMold',.024));
+    o.add(grip((t,a)=>{const n=t*6,f=n-Math.floor(n),d=Math.min(f,1-f),gr=n<.4||n>5.6?0:1-sm(.03,.10,d),e=sm(0,.03,t)*(1-sm(.97,1,t)),b=.0131+.0011*Math.sin(t*3.14)-.0013*gr+.00045*Math.sign(Math.sin(a*16))*sm(.14,.2,d)*(Math.abs(Math.cos(a))>.35?1:0)*e;return[-.0075-t*.0985,b*1.06,b*.97]},168,84,'KMold',.024));
     o.add(mesh(new T.LatheGeometry([[0,-.0052],[.0132,-.0050],[.0146,-.0038],[.0146,.0020],[.0136,.0034],[0,.0036]].map(p=>V2(...p)),48),'KDark',-.1108,0,0,0,0,-Math.PI/2));o.add(mesh(new T.CylinderGeometry(.0030,.0030,.0016,6),'KHole',-.1148,0,0,0,0,Math.PI/2));
     for(const z of[-1,1])o.add(mesh(new T.BoxGeometry(.0052,.0068,.0030),'KDark',-.1080,0,z*.0142));
   },
   ostov(o){ // остов: широкий клинок, чёрная плоская рукоять с кольцом под палец и тремя окнами, каждое меньше прошлого
     const L=.104,sy=byX([[-.004,.0150],[.012,.0158],[.034,.0156]],[[.034,.0156],[.054,.0124],[.078,.0066],[.094,.0008],[L,-.0046]]),ey=byX([[-.004,-.0176],[.004,-.0184],[.040,-.0192],[.064,-.0176],[.084,-.0134],[.097,-.0084],[L,-.0048]]),tone=(x,y)=>{const k=cl((x-.012+(y+.004)*.9)/.062);return C2('#454d57','#6d93a1',sm(0,.45,k)).lerp(CC.set('#dfe9ec'),sm(.4,1,k))};
-    addBlade(o,blade(s=>{const x=mix(-.004,L,s);return[x,sy(x)]},s=>{const x=mix(-.004,L,s);return[x,ey(x)]},.0024,'heavy',110,.31,tone,null,true),'KTemper');
-    for(const z of[-1,1])o.add(mesh(new T.CylinderGeometry(.0036,.0040,.0022,28),'KBlack',.0125,.0070,z*.0034,Math.PI/2),mesh(new T.CylinderGeometry(.0017,.0017,.0004,6),'KHole',.0125,.0070,z*.0046,Math.PI/2));
+    addBlade(o,blade(s=>{const x=mix(-.004,L,s);return[x,sy(x)]},s=>{const x=mix(-.004,L,s);return[x,ey(x)]},.0024,'heavy',{n:110,tone,ric:[.004,.011]}),'KTemper');
+    for(const z of[-1,1])bolt(o,.0125,.0070,z*.0026,.0040,.0018,'KBlack');mark(o,0,.0330,.0050,.0024,.0034);
     const out=[[-.0040,.0132],[-.0120,.0172],[-.0230,.0178],[-.0360,.0150],[-.0520,.0122],[-.0700,.0106],[-.0880,.0082],[-.0985,.0062],[-.1010,.0078],[-.1048,.0068],[-.1105,.0010],[-.1130,-.0070],[-.1095,-.0142],[-.1010,-.0166],[-.0900,-.0152],[-.0760,-.0128],[-.0620,-.0112],[-.0500,-.0120],[-.0420,-.0156],[-.0320,-.0206],[-.0200,-.0222],[-.0080,-.0202],[-.0005,-.0150],[.0016,-.0060],[.0010,.0050]];
     const H=[[-.0225,-.0010,.0130],[-.0535,.0004,.0060],[-.0715,-.0010,.0046],[-.0865,-.0030,.0034]],hs=g=>H.map(([x,y,r])=>circle(x,y,r+g)),mid=out.map(([x,y])=>[mix(x,-.055,.014),mix(y,-.001,.06)]);
-    for(const z of[-1,1]){o.add(plate(out,.0026,.0010,'KMold',z*.0044,hs(0),true,.024));for(const[x,y]of[[-.0415,.0070],[-.0960,.0000]])o.add(mesh(new T.CylinderGeometry(.0019,.0021,.0008,20),'KDark',x,y,z*.0069,Math.PI/2),mesh(new T.CylinderGeometry(.0009,.0009,.0003,6),'KHole',x,y,z*.0074,Math.PI/2))}
+    for(const z of[-1,1]){o.add(plate(out,.0026,.0010,'KMold',z*.0044,hs(0),true,.024));for(const[x,y]of[[-.0415,.0070],[-.0960,.0000]])bolt(o,x,y,z*.0066,.0021,.0007,'KDark')}
     o.add(plate(mid,.0036,.0002,'KFrame',0,hs(-.0003),true));
   },
   sharnir(o){ // шарнир: складной нож с плавником. Клинок уходит в рукоять лезвием вперёд; bl — клинок
     const py=-.0010,L=.104,sy=byX([[.004,.0088],[.024,.0112],[.050,.0114],[.076,.0070],[.092,.0020],[L,-.0044]]),ey=byX([[.004,-.0082],[.016,-.0090],[.046,-.0116],[.074,-.0112],[.092,-.0084],[L,-.0046]]);
     const out=[[.0100,.0040],[.0082,.0092],[.0010,.0122],[-.0180,.0140],[-.0460,.0152],[-.0760,.0128],[-.0980,.0072],[-.1130,-.0020],[-.1180,-.0104],[-.1125,-.0158],[-.1010,-.0142],[-.0820,-.0082],[-.0600,-.0070],[-.0400,-.0100],[-.0200,-.0122],[-.0060,-.0116],[.0060,-.0092],[.0100,-.0040]],ins=(g)=>out.map(([x,y])=>{const c=-.052,m=.002;return[c+(x-c)*(1-g/.06),m+(y-m)*(1-g/.0125)]});
     const slotA=Array.from({length:3},(_,i)=>oval(-.034-i*.019,.0036-i*.0010,.0062,.0021));
-    for(const z of[-1,1]){o.add(plate(out,.0014,.0003,'KFrame',z*.0032,[],true));o.add(plate(ins(.0008),.0030,.0012,'KTeal',z*.0058,slotA,true));for(const h of slotA)o.add(plate(h.map(([x,y])=>[x,y]),.0010,.0002,'KAmber',z*.0050));o.add(mesh(new T.CylinderGeometry(.0052,.0055,.0012,34),'KFrame',0,py,z*.0080,Math.PI/2),mesh(new T.CylinderGeometry(.0024,.0024,.0004,6),'KHole',0,py,z*.0087,Math.PI/2));for(const[x,y]of[[-.0230,-.0060],[-.0960,-.0030]])pin(o,'KPin',x,y,.0021,.0166)}
+    for(const z of[-1,1]){o.add(plate(out,.0014,.0003,'KFrame',z*.0032,[],true));o.add(plate(ins(.0008),.0030,.0012,'KTeal',z*.0058,slotA,true));for(const h of slotA)o.add(plate(h.map(([x,y])=>[x,y]),.0010,.0002,'KAmber',z*.0050));o.add(mesh(new T.TorusGeometry(.0056,.0007,10,36),'KAmber',0,py,z*.0076));bolt(o,0,py,z*.0076,.0050,.0011,'KFrame');for(const[x,y]of[[-.0230,-.0070],[-.0960,-.0045]])bolt(o,x,y,z*.0084,.0022,.0006,'KFrame')}
     o.add(plate([[-.0140,.0126],[-.0460,.0140],[-.0760,.0117],[-.0970,.0064],[-.1120,-.0030],[-.1090,-.0058],[-.0950,.0034],[-.0750,.0082],[-.0460,.0104],[-.0140,.0092]],.0052,.0003,'KAmber',0,[],true));
     o.add(plate([[-.0560,.0070],[-.1010,.0010],[-.1105,-.0030],[-.1095,-.0070],[-.1000,-.0032],[-.0550,.0036]],.0010,.0004,'KFrame',.0098,[],true),mesh(new T.CylinderGeometry(.0024,.0024,.0032,18),'KFrame',-.1040,-.0018,.0088,Math.PI/2));
-    const bl=new T.Group();bl.name='bl';bl.position.set(0,py,0);o.add(bl);const b=new T.Group();b.position.set(0,-py,0);bl.add(b);addBlade(b,blade(s=>{const x=mix(.004,L,s);return[x,sy(x)]},s=>{const x=mix(.004,L,s);return[x,ey(x)]},.0022,'flat',90,.31),'KSteel');
+    const bl=new T.Group();bl.name='bl';bl.position.set(0,py,0);o.add(bl);const b=new T.Group();b.position.set(0,-py,0);bl.add(b);addBlade(b,blade(s=>{const x=mix(.004,L,s);return[x,sy(x)]},s=>{const x=mix(.004,L,s);return[x,ey(x)]},.0022,'flat',{n:90,ric:[.0255,.0305]}),'KSteel');mark(b,6,.0500,.0060,.0022,.0028);
     b.add(plate([[.0070,.0098],[.0070,-.0086],[.0010,-.0090],[-.0010,-.0150],[-.0050,-.0190],[-.0098,-.0184],[-.0082,-.0130],[-.0076,-.0060],[-.0080,.0020],[-.0050,.0078],[.0010,.0098]],.0030,.0005,'KSteel',0,[],true));
     for(const z of[-1,1])b.add(mesh(new T.CylinderGeometry(.0030,.0032,.0022,22),'KAmber',.0195,.0066,z*.0030,Math.PI/2));
   },
-  klyk(o){ // скошенное остриё, рукоять в шнуре
-    const L=.128;addBlade(o,blade(lin([[0,.0145],[L*.55,.0145],[L,.0128]]),lin([[0,-.0135],[.004,-.0145],[L*.74,-.0145],[L,.0126]]),.0026,'flat',70),'KDark');
-    for(let i=0;i<5;i++)o.add(mesh(new T.BoxGeometry(.0018,.0022,.0056),'KDark',.012+i*.0042,.0146,0));
-    o.add(slab([[-.006,-.021],[.001,-.022],[.002,0],[.001,.019],[-.006,.018]],.013,.0016,'KDark'));
-    const G=grip((t,a)=>{const x=-.006-t*.103,w=Math.sin(t*3.1416*11+a)*.5+.5,v=Math.sin(-t*3.1416*11+a)*.5+.5,k=Math.max(w,v)**1.6*.0017;return[x,.0125+.0016*Math.sin(t*3.14)+k,.0085+k]},150,30,'KCord',.03);o.add(G);
-    o.add(slab([[-.106,-.013],[-.121,-.0145],[-.127,-.004],[-.127,.006],[-.120,.0145],[-.106,.013]],.011,.0018,'KDark',0,[[-.1175,0,.0036]]));
-    const c=new T.CatmullRomCurve3([V(-.1175,0,.007),V(-.128,-.012,.004),V(-.133,-.035,.002),V(-.127,-.052,-.002),V(-.121,-.036,-.004),V(-.12,-.012,-.006),V(-.1175,0,-.007)]);o.add(mesh(new T.TubeGeometry(c,40,.0016,8),'KCord'));
+  klyk(o){ // тёмный клинок со скошенным остриём и двумя гранями спуска, насечка на обухе, рукоять в шнуре вперехлёст
+    const L=.128;addBlade(o,blade(lin([[0,.0145],[L*.55,.0145],[L,.0128]]),lin([[0,-.0135],[.004,-.0145],[L*.74,-.0145],[L,.0126]]),.0027,'flat',{n:256,ric:[.0085,.0125],notch:s=>{const x=s*L;return x>.010&&x<.034?.0011*(Math.sin((x-.010)/.0024*6.283-1.57)>0?1:0):0}}),'KDark');mark(o,3,.0300,.0060,.0027,.0036);
+    o.add(plate([[-.0068,-.0200],[-.0040,-.0228],[.0002,-.0222],[.0020,-.0170],[.0020,.0150],[.0004,.0184],[-.0040,.0192],[-.0068,.0165]],.0118,.0016,'KDark'));for(const z of[-1,1])for(const y of[-.0105,0,.0105])o.add(mesh(new T.BoxGeometry(.0056,.0012,.0008),'KHole',-.0024,y,z*.0074));
+    const hh=t=>.0112+.0014*Math.sin(t*3.14),ww=t=>.0078+.0005*Math.sin(t*3.14),X=t=>-.0095-t*.0975,at=(t,a,k)=>{const q=sq(a,2.5),y=Math.sin(a)*(hh(t)*q+k),z=Math.cos(a)*(ww(t)*q+k);return[V(X(t),y,z),V(0,Math.sin(a)/hh(t),Math.cos(a)/ww(t)).normalize()]};
+    o.add(grip((t,a)=>[X(t),hh(t)*sq(a,2.5),ww(t)*sq(a,2.5)],24,36,'KG10',.03));
+    const N=5.5;for(const d of[-1,1])for(const st of[0,Math.PI])o.add(strand(t=>at(t,st+d*t*N*6.28319,.0011+.0005*d*Math.cos(t*N*4*Math.PI)*(st?-1:1)),190,8,.0024,.0012,'KCord'));
+    for(const[x,l]of[[-.0062,.0042],[-.1050,.0036]])o.add(grip((t,a)=>[x-t*l,.0134*sq(a,2.6),.0102*sq(a,2.6)],2,40,'KDark',.05));
+    o.add(plate([[-.1070,-.0132],[-.1190,-.0142],[-.1262,-.0086],[-.1290,.0010],[-.1262,.0098],[-.1190,.0140],[-.1070,.0132]],.0098,.0022,'KDark',0,[circle(-.1180,0,.0036,32)]));for(const z of[-1,1])o.add(mesh(new T.TorusGeometry(.0039,.0006,8,30),'KFrame',-.1180,0,z*.0070));
+    const c=new T.CatmullRomCurve3([V(-.1180,0,.007),V(-.128,-.012,.004),V(-.133,-.035,.002),V(-.127,-.052,-.002),V(-.121,-.036,-.004),V(-.12,-.012,-.006),V(-.1180,0,-.007)]);o.add(mesh(new T.TubeGeometry(c,40,.0016,8),'KCord'));
   },
-  zhalo(o){ // узкий обоюдоострый клинок с долом
-    const L=.148,w=s=>.0135*(1-.12*s)*(1-sm(.72,1.02,s))+.0004;addBlade(o,blade(s=>[s*L,w(s)],s=>[s*L,-w(s)],.0034,'dagger',80),'KSteel');
-    o.add(slab([[-.008,-.030],[-.001,-.034],[.003,-.026],[.0035,0],[.003,.026],[-.001,.034],[-.008,.030],[-.0065,0]],.010,.0022,'KBrass'));
-    o.add(grip((t,a)=>{const x=-.007-t*.094,q=Math.cos((a+t*13)*3)*.5+.5,b=.0092+.0026*Math.sin(t*3.14),r=b+.0016*q;return[x,r,r*.94]},140,48,'KG10'));
-    for(const x of[-.0095,-.099])o.add(mesh(new T.TorusGeometry(.0098,.002,12,36),'KBrass',x,0,0,0,Math.PI/2));
-    o.add(mesh(new T.LatheGeometry([[0,-.012],[.006,-.0115],[.0105,-.006],[.0115,0],[.0095,.006],[.006,.009],[.007,.012],[0,.0125]].map(p=>V2(...p)),32),'KBrass',-.112,0,0,0,0,-Math.PI/2));
+  zhalo(o){ // кинжал: узкий обоюдоострый клинок с тёмным долом, изогнутая гарда с шишками, витая рукоять с проволокой, гранёная пята
+    const L=.148,w=s=>.0135*(1-.12*s)*(1-sm(.72,1.02,s))+.0004;addBlade(o,blade(s=>[s*L,w(s)],s=>[s*L,-w(s)],.0034,'dagger',{n:110,ric:[.0065,.0105],ful:[.011,.020,.088,.106]}),'KSteel');mark(o,4,.0230,0,.0022,.0034);
+    const gp=[[0,-.0350],[.0026,-.0345],[.0040,-.0325],[.0036,-.0302],[.0024,-.0288],[.0026,-.0270],[.0034,-.0190],[.0046,-.0100],[.0058,-.0050],[.0060,0]],gg=new T.LatheGeometry([...gp,...gp.slice(0,-1).reverse().map(([a,b])=>[a,-b])].map(p=>V2(...p)),28),P=gg.attributes.position;for(let i=0;i<P.count;i++){const y=P.getY(i);P.setX(i,P.getX(i)*.82+Math.pow(Math.abs(y)/.035,2)*.0062);P.setZ(i,P.getZ(i)*1.18)}gg.computeVertexNormals();o.add(mesh(gg,'KBrass',-.0040,0,0));
+    o.add(plate([[-.0070,-.0100],[.0016,-.0086],[.0052,0],[.0016,.0086],[-.0070,.0100]],.0080,.0012,'KBrass'));
+    const rb=t=>.0092+.0026*Math.sin(t*3.14),X=t=>-.0095-t*.0900;o.add(grip((t,a)=>{const q=Math.cos((a+t*13)*3)*.5+.5,r=rb(t)+.0016*Math.pow(q,.7);return[X(t),r,r*.94]},150,54,'KG10',.04));
+    for(const k of[0,1,2])o.add(strand(t=>{const a=(1+2*k)*Math.PI/3-t*13,r=rb(t)+.0004;return[V(X(t),Math.sin(a)*r,Math.cos(a)*r*.94),V(0,Math.sin(a),Math.cos(a))]},70,6,.0008,.0008,'KBrass'));
+    for(const[x,l]of[[-.0068,1],[-.0985,-1]])o.add(mesh(new T.LatheGeometry([[.0070,-.0022],[.0104,-.0020],[.0112,-.0008],[.0104,.0004],[.0108,.0014],[.0100,.0024],[.0070,.0024]].map(p=>V2(...p)),40),'KBrass',x-.0010,0,0,0,0,l*Math.PI/2));
+    const pm=new T.LatheGeometry([[0,-.0125],[.0062,-.0120],[.0082,-.0085],[.0128,-.0030],[.0132,.0010],[.0098,.0070],[.0052,.0098],[.0044,.0112],[.0056,.0128],[.0040,.0148],[0,.0150]].map(p=>V2(...p)),10);o.add(mesh(toCreasedNormals(pm,.3),'KBrass',-.1125,0,0,0,0,-Math.PI/2));
   },
-  kochevnik(o){ // тяжёлый изогнутый клинок
-    const sp=spl([[0,.0135],[.05,.0165],[.088,.014],[.125,0],[.158,-.0215],[.1765,-.0405]]),ed=spl([[0,-.0125],[.034,-.0105],[.068,-.021],[.105,-.0405],[.145,-.0495],[.1765,-.0408]]);addBlade(o,blade(sp,ed,.0036,'fuller',90),'KSteel');
-    o.add(mesh(new T.CylinderGeometry(.0028,.0028,.008,18),'KHole',.0095,-.012,0,Math.PI/2));
-    for(const z of[-1,1])o.add(slab([[-.009,-.0125],[-.034,-.0145],[-.062,-.0112],[-.088,-.0135],[-.108,-.0215],[-.117,-.0165],[-.116,.004],[-.109,.0145],[-.076,.0142],[-.04,.0158],[-.009,.0142]],.0062,.0032,'KWood',z*.0052,[],true,.09));
+  kochevnik(o){ // тяжёлый изогнутый клинок: кованое полотно, светлый спуск, вырез у пятки; деревянные накладки, кольца, стальной затыльник
+    const sp=spl([[0,.0135],[.05,.0165],[.088,.014],[.125,0],[.158,-.0215],[.1765,-.0405]]),e0=spl([[0,-.0125],[.034,-.0105],[.068,-.021],[.105,-.0405],[.145,-.0495],[.1765,-.0408]]),ed=s=>{const p=e0(s);return[p[0],p[1]+.0046*Math.exp(-Math.pow((p[0]-.0128)/.0013,2))]};addBlade(o,blade(sp,ed,.0038,'fuller',{n:230,ric:[.0165,.0205],ful:[.016,.030,.118,.142]}),'KForge');mark(o,5,.0300,-.0005,.0038,.0036);
+    const sc=[[-.0145,-.0133],[-.034,-.0145],[-.062,-.0112],[-.088,-.0135],[-.1030,-.0192],[-.1096,-.0175],[-.1096,.0110],[-.1030,.0144],[-.076,.0142],[-.04,.0158],[-.0145,.0148]];
+    for(const z of[-1,1])o.add(plate(sc,.0062,.0030,'KWood',z*.0052,[],true,.09));
     o.add(slab([[-.008,-.0115],[-.034,-.0135],[-.062,-.0102],[-.088,-.0125],[-.107,-.0202],[-.116,-.016],[-.115,.004],[-.108,.0135],[-.076,.0132],[-.04,.0148],[-.008,.0132]],.0042,.0004,'KSteel'));
-    o.add(slab([[-.012,-.0155],[.0015,-.0165],[.0035,-.002],[.0015,.0168],[-.012,.0162]],.0135,.0028,'KBrass'));for(const x of[-.032,-.061,-.092])o.add(mesh(new T.CylinderGeometry(.0031,.0031,.0186,20),'KBrass',x,x===-.092?-.003:0,0,Math.PI/2));
+    // кольца на середине рукояти, затыльник по контуру дерева
+    for(const x of[-.0480,-.0520])o.add(grip((t,a)=>[x-.0008+t*.0016,.0137*sq(a,2.6)+.0004,.0116*sq(a,2.6)+.0003,.0012],2,40,'KBrass',.05));
+    o.add(plate([[-.1090,-.0212],[-.1130,-.0214],[-.1185,-.0165],[-.1192,-.0030],[-.1178,.0080],[-.1135,.0146],[-.1090,.0152]],.0150,.0024,'KDark'));o.add(mesh(new T.LatheGeometry([[0,-.0010],[.0040,-.0010],[.0044,.0004],[.0030,.0018],[0,.0022]].map(p=>V2(...p)),24),'KBrass',-.1202,-.0030,0,0,0,Math.PI/2));
+    o.add(plate([[-.0142,-.0160],[-.0020,-.0172],[.0030,-.0150],[.0040,-.0020],[.0030,.0150],[-.0020,.0176],[-.0142,.0168]],.0140,.0028,'KDark'));for(const x of[-.0112,-.0085])o.add(plate([[x-.0005,-.0166],[x+.0005,-.0166],[x+.0005,.0174],[x-.0005,.0174]],.0196,.0002,'KBrass'));
+    for(const x of[-.030,-.070,-.095])for(const z of[-1,1]){const y=x<-.09?-.003:0;o.add(mesh(new T.CylinderGeometry(.0033,.0033,.0010,26),'KBrass',x,y,z*.0112,Math.PI/2),mesh(new T.CylinderGeometry(.0022,.0022,.0011,24),'KHole',x,y,z*.0112,Math.PI/2),mesh(new T.CylinderGeometry(.0011,.0011,.0013,18),'KPin',x,y,z*.0112,Math.PI/2))}
   },
   serp(o){ // серп: клинок по снятым точкам — обух, спуск, лезвие и пятка заданы кривыми, зубья глубиной выреза. a — точки клинка, b — рукояти
     const K=.00045,M=sketch(298,146,.873,K,SERP_DY),a=(x,y)=>M(x/5,y/5),b=(x,y)=>M(270+x/4,70+y/4),k=.385;
@@ -170,7 +205,7 @@ export const KNIFE={
   },
   kerambit(o){ // керамбит: гладкий коготь, литая рукоять с тремя выемками под пальцы, кольцо со шпорой
     const K=.00029,M=sketch(420,172,.977,K,-.0165),C=p=>spl(p.map(q=>M(...q))),sp=C([[486,150],[452,114],[400,82],[332,61],[254,57],[178,74],[108,106],[56,142],[26,166]]),ed=C([[404,258],[388,232],[352,194],[296,158],[228,136],[158,132],[96,142],[52,157],[26,166.6]]);
-    addBlade(o,blade(sp,ed,.0029,'claw',110,.11,(x,y)=>C2('#59616b','#eef1f3',sm(-.03,.075,x-y*.4)),null,true),'KTemper');
+    addBlade(o,blade(sp,ed,.0029,'claw',{n:110,tone:(x,y)=>C2('#4d545d','#c9ced3',sm(-.03,.085,x-y*.4))}),'KTemper');
     const top=spl([[444,104],[474,112],[494,146],[520,180],[556,205],[592,224],[634,268],[670,322],[702,378],[724,420],[724,462]]),bot=spl([[396,260],[414,276],[440,258],[482,266],[512,316],[548,324],[572,352],[578,388],[606,394],[616,428],[618,470]]);
     const jm=(t,a,b,n)=>t>a&&t<b?Math.max(0,Math.sin((t-a)/(b-a)*n*Math.PI*2))*3.4:0,tj=t=>{const p=top(t),j=jm(t,.14,.36,8)-jm(t,.80,.97,5)*1.5;return[p[0]-j*.55,p[1]+j*.8]};
     const SC=[[536,262,36,27,.75],[586,336,36,25,.75],[634,408,31,23,.75]];
@@ -191,7 +226,7 @@ export const KNIFE={
     const a=H(1);a.position.set(...pA,0);o.add(a);const bl=new T.Group();bl.name='bl';bl.position.set(...pA,0);o.add(bl);const b=new T.Group();b.position.set(-pA[0],-pA[1],0);bl.add(b);
     const L=.120,sy=byX([[.004,.0080],[.018,.0070],[.036,.0072],[.056,.0100],[.0625,.0114]],[[.0625,.0114],[.074,.0050],[.088,.0008],[.104,-.0004],[L,.0036]]),ey=byX([[.004,-.0086],[.020,-.0098],[.044,-.0128],[.068,-.0160],[.086,-.0152],[.102,-.0092],[.113,-.0022],[L,.0034]]),
       tone=(x,y)=>{const k=cl((sy(x)-y)/Math.max(.004,sy(x)-ey(x))),c=k<.45?C2('#ffc35a','#e8791c',k/.45):C2('#e8791c','#7e2a12',(k-.45)/.55);return c.lerp(CC.set('#5a3d78'),.55*sm(.80,1,x/L)*sm(.1,.8,k))};
-    addBlade(b,blade(s=>{const x=mix(.004,L,s);return[x,sy(x)]},s=>{const x=mix(.004,L,s);return[x,ey(x)]},.0024,'swedge',110,.31,tone),'KTemper');
+    addBlade(b,blade(s=>{const x=mix(.004,L,s);return[x,sy(x)]},s=>{const x=mix(.004,L,s);return[x,ey(x)]},.0024,'swedge',{n:110,tone}),'KTemper','KTemper');
     // пятка со шпорой, насечка под палец, упорные штифты
     b.add(plate([[.0062,.0080],[.0062,-.0088],[.0030,-.0158],[-.0045,-.0215],[-.0105,-.0222],[-.0062,-.0186],[-.0030,-.0150],[-.0055,-.0120],[-.0072,-.0060],[-.0078,.0010],[-.0106,.0060],[-.0098,.0126],[-.0040,.0158],[.0014,.0136]],.0036,.0006,'KAmber',0,[],true));
     for(let i=0;i<4;i++)b.add(mesh(new T.CylinderGeometry(.0011,.0011,.0052,10),'KBlack',.0095+i*.0030,ey(.0095+i*.003)-.0001,0,Math.PI/2));for(const[x,y]of[[.0098,-.0040],[-.0125,.0012]])b.add(mesh(new T.CylinderGeometry(.0022,.0022,.0094,20),'KBlack',x,y,0,Math.PI/2),mesh(new T.CylinderGeometry(.0012,.0012,.0098,16),'KPin',x,y,0,Math.PI/2));
