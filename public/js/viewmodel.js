@@ -24,6 +24,12 @@ export const current=()=>{const eq=(a,b)=>Object.keys(RANGE).every(k=>a[k]===b[k
 const CH=['px','py','pz','rx','ry','rz','F','B','rk','ro','w','up','ux','uz','fr','wf','wd','gt','hr','fa','fb','an','li','sl','fd','mo','mr','mv','bo','bp','pu','cw','cs','ej','br','sf','xr','xv','rv','lv','sv','hv','bv','cv','hm','th','Wr','Wf','Wd','Wk','Wq','wv','hk'],STEP=new Set(['mv','xv','rv','lv','sv','hv','bv','Wq']),OF=['oi','om','or','op','ot'];
 export function track(d,keys,snd=[]){const c={};for(const k of keys){const put=(n,v)=>(c[n]??=[]).push([k.t,v]);if(k.p)k.p.forEach((v,i)=>put('p'+'xyz'[i],v));if(k.r)k.r.forEach((v,i)=>put('r'+'xyz'[i],v));if(k.e)k.e.forEach((v,i)=>put('e'+'xyz'[i],v));if(k.o)k.o.forEach((v,i)=>put(OF[i],v));if(k.m)k.m.forEach((v,i)=>put('m'+i,v));for(const n of['W','E','K'])if(k[n])k[n].forEach((v,i)=>put(n+'xyz'[i],v));if(k.G)k.G.forEach((v,i)=>put('G'+i,v));if(k.x)k.x.forEach((v,i)=>put('x'+i,v));for(const n of CH.slice(6))if(n in k)put(n,k[n])}
   for(const n in c){const a=c[n];for(let i=0;i<a.length;i++){const p=a[i-1],q=a[i+1],o=a[i];o[2]=p&&q&&(q[1]-o[1])*(o[1]-p[1])>0?(q[1]-p[1])/(q[0]-p[0]):0}}return{d,c,snd}}
+// кубический сплайн с непрерывным ускорением, на концах скорость ноль: движение нигде не замирает на ключах
+export function spline(ts,ys){
+  const n=ts.length,a=new Float64Array(n),b=new Float64Array(n),c=new Float64Array(n),r=new Float64Array(n),m=new Float64Array(n);b[0]=b[n-1]=1;
+  for(let i=1;i<n-1;i++){const h0=ts[i]-ts[i-1],h1=ts[i+1]-ts[i];a[i]=1/h0;b[i]=2*(1/h0+1/h1);c[i]=1/h1;r[i]=3*((ys[i]-ys[i-1])/(h0*h0)+(ys[i+1]-ys[i])/(h1*h1))}
+  for(let i=1;i<n;i++){const w=a[i]/b[i-1];b[i]-=w*c[i-1];r[i]-=w*r[i-1]}m[n-1]=r[n-1]/b[n-1];for(let i=n-2;i>=0;i--)m[i]=(r[i]-c[i]*m[i+1])/b[i];
+  return t=>{if(t<=ts[0])return ys[0];if(t>=ts[n-1])return ys[n-1];let i=1;while(ts[i]<t)i++;const h=ts[i]-ts[i-1],k=(t-ts[i-1])/h,k2=k*k,k3=k2*k;return ys[i-1]*(2*k3-3*k2+1)+m[i-1]*h*(k3-2*k2+k)+ys[i]*(3*k2-2*k3)+m[i]*h*(k3-k2)}}
 function at(a,t){if(!a)return 0;if(t<=a[0][0])return a[0][1];const e=a.at(-1);if(t>=e[0])return e[1];let i=1;while(a[i][0]<t)i++;const p=a[i-1],q=a[i],h=q[0]-p[0],k=(t-p[0])/h,k2=k*k,k3=k2*k;return p[1]*(2*k3-3*k2+1)+p[2]*h*(k3-2*k2+k)+q[1]*(3*k2-2*k3)+q[2]*h*(k3-k2)}
 const mono=(a,b,x)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 // где рука в момент t: между опорами a и b, arc — обход вокруг оружия. Перехваты: [начало, конец, опора, дуга]
@@ -56,6 +62,8 @@ export class Anim{
   play(tr,name){this.tr=tr;this.t=0;this.k=1;this.name=name;this.si=0;this.off=false}
   stop(){if(this.tr)this.off=true}
   get busy(){return!!this.tr&&!this.off}
+  // можно ли уже начать осмотр
+  get free(){return!this.busy}
   step(dt,snd){if(!this.tr)return null;this.t+=dt;if(this.off)this.k=Math.max(0,this.k-dt/.14);else while(this.si<this.tr.snd.length&&this.t>=this.tr.snd[this.si][0])snd(this.tr.snd[this.si++][1],this.id);if(this.k<=0||this.t>=this.tr.d&&this.name!=='throw'){this.tr=null;return null}
     return fade(sample(this.tr,this.t),this.k)}
 }
@@ -71,7 +79,7 @@ export function selfMatrix(o,H){
   mA.identity();if(!o)return mA;const g=n=>o[n]||0,f=H.g[1],z0=-H.g[0];
   if(g('up')||g('ux')||g('uz')){vU.set(g('ux'),g('up'),g('uz')).applyQuaternion(qU.copy(H.q).invert());mA.multiply(mv(vU.x,vU.y,vU.z))}
   const li=g('li'),fd=g('fd'),sl=g('sl');if(li||fd||sl)mA.multiply(mv(H.P.x*li+H.F.x*fd,H.P.y*li+H.F.y*fd,H.P.z*li+H.F.z*fd-sl));
-  if(g('hr'))around(mB.makeRotationZ(-g('hr')),f,0);if(g('gt'))around(mB.makeRotationX(g('gt')),f,z0-.03);if(g('w')){const k=H.v?g('wv'):0;around(mB.makeRotationX(g('w')),H.c[0]+(k?(H.v[0]-H.c[0])*k:0),H.c[1]+(k?(H.v[1]-H.c[1])*k:0))}if(g('an'))around(mB.makeRotationX(g('fa')*g('an')),H.piv[1],-H.piv[0]);return mA}
+  if(g('hr'))around(mB.makeRotationZ(-g('hr')),H.rc??f,0);if(g('gt'))around(mB.makeRotationX(g('gt')),f,z0-.03);if(g('w')){const k=H.v?g('wv'):0;around(mB.makeRotationX(g('w')),H.c[0]+(k?(H.v[0]-H.c[0])*k:0),H.c[1]+(k?(H.v[1]-H.c[1])*k:0))}if(g('an'))around(mB.makeRotationX(g('fa')*g('an')),H.piv[1],-H.piv[0]);return mA}
 // запястье, локоть и повороты по настройкам вида и дорожке
 export function handState(view,vm,o,d={}){
   const g=n=>o?.[n]||0,D=n=>d[n]||0,X=vm.x*.01,Y=vm.z*.01,Z=-vm.y*.01;return{w:new T.Vector3(view.w[0]+g('px')+D('px')+X,view.w[1]+g('py')+D('py')+Y,view.w[2]+g('pz')+D('pz')+Z),e:new T.Vector3(view.e[0]+g('px')*.35+g('ex')+X+D('px'),view.e[1]+g('py')*.35+g('ey')+Y+D('py'),view.e[2]+g('pz')*.35+g('ez')+Z+D('pz')),fr:view.fr+g('fr'),wf:view.wf+g('wf'),wd:view.wd+g('wd')}}

@@ -9,7 +9,11 @@ const HX=.012; // HX — насколько наша ладонь короче �
 export const aim=(b,up)=>{const z=V(...b).normalize().negate(),y=V(...up),x=y.clone().cross(z).normalize();y.crossVectors(z,x);return new T.Euler().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z),'YXZ')};
 // вид от первого лица: где середина хвата и куда повёрнут предмет
 export const VIEW={long:{p:[.118,-.158,-.345],r:[0,.045,0]},pistol:{p:[.075,-.125,-.43],r:[.01,.03,0]},melee:{hand:1,w:[.144,-.153,-.36],e:[.27,-.42,-.03],fr:-.62,wf:-.10,wd:-.28},nade:{p:[.15,-.17,-.40],r:[.12,.2,-.16]},bomb:{p:[0,-.25,-.42],r:[.1,0,0]},
-  serp:{hand:1,w:[.125,-.142,-.36],e:[.25,-.42,-.06],fr:1.18,wf:.20,wd:0},kerambit:{hand:1,w:[.125,-.142,-.36],e:[.25,-.42,-.06],fr:1.18,wf:.20,wd:0},val:{p:[.122,-.165,-.32],r:[0,.04,0]},linza:{p:[.12,-.178,-.35],r:[0,.045,0]},klin:{p:[.12,-.19,-.36],r:[0,.045,0]},igla:{p:[.115,-.155,-.36],r:[0,.045,0]}};
+  // у каждого ножа своё место и свой поворот кисти
+  serp:{hand:1,w:[.138,-.158,-.352],e:[.27,-.40,-.02],fr:-1.45,wf:.12,wd:-.10},kerambit:{hand:1,w:[.133,-.154,-.352],e:[.27,-.40,-.02],fr:-1.42,wf:.10,wd:-.13},
+  blade:{hand:1,w:[.142,-.150,-.365],e:[.27,-.42,-.03],fr:-.58,wf:-.08,wd:-.26},tesak:{hand:1,w:[.152,-.160,-.350],e:[.29,-.43,-.02],fr:-.74,wf:-.04,wd:-.20},klyk:{hand:1,w:[.140,-.150,-.355],e:[.26,-.42,-.03],fr:-.76,wf:-.04,wd:-.22},zhalo:{hand:1,w:[.138,-.146,-.365],e:[.27,-.41,-.03],fr:-.48,wf:-.12,wd:-.30},
+  kochevnik:{hand:1,w:[.154,-.160,-.348],e:[.29,-.43,-.02],fr:-.66,wf:-.08,wd:-.18},sharnir:{hand:1,w:[.136,-.146,-.360],e:[.26,-.42,-.03],fr:-.82,wf:-.06,wd:-.25},ostov:{hand:1,w:[.134,-.146,-.355],e:[.26,-.41,-.03],fr:-.90,wf:-.04,wd:-.22},mahaon:{hand:1,w:[.155,-.130,-.357],e:[.20,-.47,-.10],fr:-1.2,wf:.05,wd:-.36},
+  val:{p:[.122,-.165,-.32],r:[0,.04,0]},linza:{p:[.12,-.178,-.35],r:[0,.045,0]},klin:{p:[.12,-.19,-.36],r:[0,.045,0]},igla:{p:[.115,-.155,-.36],r:[0,.045,0]}};
 export const viewOf=(id,k)=>VIEW[id]||VIEW[k]||VIEW.nade;
 // рукояти: [вперёд, вверх, наклон назад, полуглубина, полуширина] — сняты с сечений моделей
 const GRIP={chizh:[-.0065,-.02,.235,.0235,.014],strizh:[-.0075,-.016,.235,.0255,.0165],faza:[-.0075,-.016,.29,.024,.0145],kulak:[-.0165,-.008,.42,.0200,.0138],osa:[-.0135,-.02,.41,.0235,.0142],shmel:[-.0035,-.022,.06,.024,.0148],strekot:[-.0098,-.02,.36,.0220,.0142],molot:[-.046,.003,1.08,.0225,.0160],duplet:[-.042,.000,.45,.0228,.0156],granit:[-.0115,-.01,.36,.0203,.0123],linza:[-.0180,-.002,.52,.023,.015],klin:[-.0118,.008,.30,.024,.0125],lis:[-.024,-.035,.50,.022,.0150],igla:[-.017,-.036,.30,.024,.015],val:[-.1127,-.042,.30,.0235,.0148]};
@@ -19,7 +23,7 @@ const VERT={shmel:[.226,.0,.0165,.0150],klin:[.306,.045,.0165,.0148]};
 // рукоятка затвора: [вперёд, вверх, вбок, приём] — l: слева крючком, o: справа через верх, t: сверху; bt — шарик продольного затвора
 const HANDLE={osa:[.101,.115,-.030,'l'],strekot:[.126,.109,-.030,'l'],klin:[.105,.1395,-.034,'l'],granit:[.132,.098,.040,'o'],val:[.064,.019,.045,'o'],shmel:[.126,.1255,0,'t'],linza:[-.066,.138,0,'t']},KNOB={lis:[-.002,.021,.044,.0105],igla:[.044,.038,.050,.0125]};
 export const THUMBS={ // направление пясти, куда смотрит подушечка, сгибы
-  grip:{d:V(.70,-.62,.36),p:V(.30,.30,-.75),f:[.42,.5]},fist:{d:V(.82,-.52,.24),p:V(-.12,-.30,-.95),f:[.62,.72]},wide:{d:V(.70,.05,.72),p:V(-.10,-.80,-.55),f:[.05,.08]},fore:{d:V(.60,-.36,.71),p:V(.45,.10,-.75),f:[.12,.3]},open:{d:V(.76,-.38,.52),p:V(-.12,-.35,-.9),f:[.1,.15]},
+  grip:{d:V(.70,-.62,.36),p:V(.30,.30,-.75),f:[.42,.5]},fist:{d:V(.82,-.52,.24),p:V(-.12,-.30,-.95),f:[.62,.72]},wide:{d:V(.70,.05,.72),p:V(-.10,-.80,-.55),f:[.05,.08]},fore:{d:V(.60,-.36,.71),p:V(.45,.10,-.75),f:[.12,.3]},lift:{d:V(.42,-.75,.40),p:V(.30,.10,-.9),f:[.15,.2]},low:{d:V(.89,-.43,.15),p:V(-.10,-.42,-.90),f:[.45,.55]},open:{d:V(.76,-.38,.52),p:V(-.12,-.35,-.9),f:[.1,.15]},
 };
 const TRIG=[.62,.62,.28],mirror=s=>s>0?1:-1;
 const tilt=(v,a)=>v.applyAxisAngle(X,-a);
@@ -29,7 +33,7 @@ export function gripDefs(id,h,mb){
     if(h.k==='pistol')out.l={F:tilt(V(.36,0,-.93),hb),P:tilt(V(.92,.10,.36),hb),o:[f+.004,u-.012,0],c:[.086,PALM+hw+.012,-.006],box:[[f+.012,u-.01,0,hw+.0125,.09,hd+.008,.02,a]],t:THUMBS.fore,tt:[f+.045,u+.052,-hw-.004],s:.02}}
   if(FORE[id]){const[f,lo,hi,hw]=FORE[id],hh=(hi-lo)/2;out.l={F:V(.66,.16,-.73),P:V(.34,.92,.12),o:[f,(lo+hi)/2,0],c:[.080,PALM+hh*.92+hw*.2,.0],box:[[f,(lo+hi)/2,0,hw,hh,.2,Math.min(hw,hh)*.55,0]],t:THUMBS.fore,tt:[f+.055,(lo+hi)/2+hh*.25,-hw],s:.03}}
   if(VERT[id]){const[f,u,hd,hw]=VERT[id];out.l={F:V(.12,.26,-.96),P:V(.99,0,.12),o:[f,u,0],c:[.082,PALM+hw,-.004],box:[[f,u,0,hw,.09,hd,.011,0]],t:THUMBS.fist,tt:[f+hd*.6,u+.030,-hw],s:.0}}
-  if(h.k==='melee'){const[f,hh,hw]=h.h,b=V(0,0,h.rev?1:-1),P=V(...(h.P||[-.93,.36,0])).normalize(),F0=P.clone().cross(b),d=h.diag??.42,F=F0.multiplyScalar(Math.cos(d)).addScaledVector(b,Math.sin(d));const H=h.hole;out.r={F,P,o:H?[H[0],H[1],0]:[f,h.g[1],0],c:H?[.1165,PALM+hw*.95,.0350]:[h.cx||.096,PALM+hw*.95,h.cz??-.004],box:[[f,h.g[1],0,hw,hh,.085,Math.min(hw,hh)*.8,0]],i:h.i,t:THUMBS.fist,tt:h.tt||[f+.034,h.g[1]+hh*.35,-hw],s:.0}}
+  if(h.k==='melee'){const[f,hh,hw]=h.h,b=V(0,0,h.rev?1:-1),P=V(...(h.P||[-.93,.36,0])).normalize(),F0=P.clone().cross(b),d=h.diag??.42,F=F0.multiplyScalar(Math.cos(d)).addScaledVector(b,Math.sin(d));const H=h.hole;out.r={F,P,o:H?[H[0],H[1],0]:[f,h.g[1],0],c:H?(h.cr||[.1165,PALM+hw*.95,.0350]):[h.cx||.096,PALM+hw*.95,h.cz??-.004],box:[[f,h.g[1],0,hw,hh,.085,Math.min(hw,hh)*.8,0]],i:h.i,th:h.th,t:THUMBS[h.ts]||THUMBS.fist,tt:h.tt||[f+.034,h.g[1]+hh*.35,-hw],s:.0}}
   if(mb){const c=mb.c,z=mb.s;if(h.k==='pistol')out.mg={F:V(.55,.18,-.81),P:V(-.12,.98,.1),o:[c[0]-.012,mb.lo-.004,0],c:[.082,PALM+.004,0],box:[[c[0],mb.lo+.01,0,.014,.016,.022,.01,0]],t:THUMBS.fore,s:.03};
     else out.mg={F:V(.16,.10,-.98),P:V(.98,.05,.16),o:[c[0],mb.lo+.055,0],c:[.080,PALM+z[0],-.004],box:[[c[0],mb.lo+.055,0,z[0],.07,z[1],.008,0]],t:THUMBS.fist,s:.02}}
   if(h.k==='pistol')out.sl={F:V(.90,.36,.02),P:V(.36,-.90,-.06),o:[-.016,.066,0],c:[.098,PALM+.019,.000],box:[[-.012,.064,0,.0165,.02,.1,.008,0]],t:THUMBS.fore,s:.02};
@@ -55,12 +59,12 @@ export function grips(id,h,mb){
   for(const k in d){const q=d[k];if(!q)continue;const side=k==='r'||k==='bt'?-1:1,ft=!raw&&FIT[id]?.[k];if(ft){out[k]=fitted(side,ft);continue}const {F,P,T:Th}=handFrame(side,q.F,q.P),o=V(q.o[2],q.o[1],-q.o[0]),w=o.clone().addScaledVector(F,HX-q.c[0]).addScaledVector(P,-q.c[1]).addScaledVector(Th,-q.c[2]);
     const hand=new T.Matrix4().makeBasis(F,P.clone().negate(),Th).setPosition(w),fld=h.k==='melee'&&k==='r'?fieldOf(id)?.pose(hand,ID):null;
     const p=V(),sdf=fld?(x,y,z)=>fld.at(x,y,z):(x,y,z)=>{let m=9;for(const[f,u,s,hx,hy,hz,r,a]of q.box){p.copy(w).addScaledVector(F,x).addScaledVector(P,-y).addScaledVector(Th,z);p.x-=s;p.y-=u;p.z+=f;if(a)p.applyAxisAngle(X,a);m=Math.min(m,rbox(p.x,p.y,p.z,hx,hy,hz,r))}return m};
-    const pose=wrap(sdf);if(q.i)pose.i=q.i;if(q.tt){p.set(q.tt[2],q.tt[1],-q.tt[0]).sub(w);pose.t=thumbTo(sdf,V(p.dot(F),-p.dot(P),p.dot(Th)),pose,q.t)}else pose.t=q.t;pose.s=q.s;out[k]={hand,w,q:handQuat(side,F,P,new T.Quaternion()),pose,F,P}}
+    const pose=wrap(sdf);if(q.i)pose.i=q.i;if(q.th)pose.t=thumbTo(sdf,V(...q.th),pose,q.t,1);else if(q.tt){p.set(q.tt[2],q.tt[1],-q.tt[0]).sub(w);pose.t=thumbTo(sdf,V(p.dot(F),-p.dot(P),p.dot(Th)),pose,q.t)}else pose.t=q.t;if(h.k==='melee'&&!h.hole&&id!=='mahaon')pose.t={...pose.t,v:1};pose.s=q.s;out[k]={hand,w,q:handQuat(side,F,P,new T.Quaternion()),pose,F,P}}
   return C[id]=out;
 }
 export const reset=()=>{for(const k in C)delete C[k]};
-// большой палец: 0 — в хвате, 1 — раскрыт, 2 — отведён в сторону
-export function thumbAt(t,u){if(u<=0)return t;const a=u<=1?t:THUMBS.open,b=u<=1?THUMBS.open:THUMBS.wide,k=u<=1?u:Math.min(1,u-1);return{d:a.d.clone().normalize().lerp(b.d,k),p:a.p.clone().normalize().lerp(b.p,k),f:a.f.map((v,i)=>v+(b.f[i]-v)*k)}}
+// большой палец: 0 — в хвате, 1 — раскрыт, 2 — отведён в сторону. v — рукоять лежит под пальцем: он сперва поднимается над ней, потом уходит вбок
+export function thumbAt(t,u){if(u<=0)return t;const M=t.v?THUMBS.lift:THUMBS.open,a=u<=1?t:M,b=u<=1?M:THUMBS.wide,k=u<=1?u:Math.min(1,u-1);return{d:a.d.clone().normalize().lerp(b.d,k),p:a.p.clone().normalize().lerp(b.p,k),f:a.f.map((v,i)=>v+(b.f[i]-v)*k)}}
 // поза из просчитанных каналов: f0…f11 — сгибы четырёх пальцев, f12 — большой палец, f13 — разведение
 export function poseOf(id,o){const r=C[id].r.pose;return{i:[o.f0,o.f1,o.f2],m:[o.f3,o.f4,o.f5],r:[o.f6,o.f7,o.f8],p:[o.f9,o.f10,o.f11],t:thumbAt(r.t,o.f12),s:(r.s||0)+(o.f13||0)}}
 // смешать позу пальцев с раскрытой ладонью

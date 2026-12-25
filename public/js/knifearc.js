@@ -1,13 +1,7 @@
 // Удары ножом задаются дугой в пространстве камеры: где кисть и куда смотрит клинок. Отсюда считаются предплечье, его разворот, сгиб и отклонение запястья —
 // поэтому сустав никогда не «едет по прямой», а работает так, как нужно для этой дуги. Один и тот же приём годится любому ножу: хват учитывается сам.
-import * as T from 'three';import {handState,sample} from './viewmodel.js';import {viewOf,gripOf,knifeAxes,HOLD} from './models.js';import {handFrom,LIM} from './hands.js';
+import * as T from 'three';import {handState,sample,spline} from './viewmodel.js';import {viewOf,gripOf,knifeAxes,HOLD} from './models.js';import {handFrom,LIM} from './hands.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),AX=V(1,0,0),VM0={x:0,y:0,z:0},HZ=60,sm=(a,b,x)=>{x=(x-a)/(b-a);x=x<0?0:x>1?1:x;return x*x*(3-2*x)};
-// кубический сплайн с непрерывным ускорением, на концах скорость ноль: движение нигде не замирает на ключах
-export function spline(ts,ys){
-  const n=ts.length,a=new Float64Array(n),b=new Float64Array(n),c=new Float64Array(n),r=new Float64Array(n),m=new Float64Array(n);b[0]=b[n-1]=1;
-  for(let i=1;i<n-1;i++){const h0=ts[i]-ts[i-1],h1=ts[i+1]-ts[i];a[i]=1/h0;b[i]=2*(1/h0+1/h1);c[i]=1/h1;r[i]=3*((ys[i]-ys[i-1])/(h0*h0)+(ys[i+1]-ys[i])/(h1*h1))}
-  for(let i=1;i<n;i++){const w=a[i]/b[i-1];b[i]-=w*c[i-1];r[i]-=w*r[i-1]}m[n-1]=r[n-1]/b[n-1];for(let i=n-2;i>=0;i--)m[i]=(r[i]-c[i]*m[i+1])/b[i];
-  return t=>{if(t<=ts[0])return ys[0];if(t>=ts[n-1])return ys[n-1];let i=1;while(ts[i]<t)i++;const h=ts[i]-ts[i-1],k=(t-ts[i-1])/h,k2=k*k,k3=k2*k;return ys[i-1]*(2*k3-3*k2+1)+m[i-1]*h*(k3-2*k2+k)+ys[i]*(3*k2-2*k3)+m[i]*h*(k3-k2)}}
 const v3=(ts,l)=>{const f=[0,1,2].map(k=>spline(ts,l.map(v=>v[k])));return t=>V(f[0](t),f[1](t),f[2](t))};
 // решить систему 5×5 (Холецкий не нужен: матрица мала и хорошо обусловлена)
 function solve5(A,b){const n=5;for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];for(let j=i+1;j<n;j++){const f=A[j][i]/A[i][i];for(let k=i;k<n;k++)A[j][k]-=f*A[i][k];b[j]-=f*b[i]}}for(let i=n-1;i>=0;i--){for(let k=i+1;k<n;k++)b[i]-=A[i][k]*b[k];b[i]/=A[i][i]}return b}

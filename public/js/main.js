@@ -2,7 +2,7 @@ import * as T from 'three';
 import {VERSION} from '/shared/news.js';
 import {MAPS,siteAt} from '/shared/maps.js';import {WEAPONS,GEAR,NADES,recoilAt,spreadOf} from '/shared/weapons.js';
 import {movePlayer,raycast,dirOf,floorAt,EYE,EYE_CR} from '/shared/physics.js';
-import {buildWorld,setRenderer} from './world.js';import {preload} from './tex.js';import {useLight} from './light.js';import * as M from './models.js';import * as A from './audio.js';import * as FX from './fx.js';import * as PR from './profile.js';import * as UI from './ui.js';import {Stage} from './stage.js';import {KNIVES,gloveFor} from '/shared/items.js';import {KnifeAnimationController,preload as preloadKnife} from './knifectl.js';import * as VM from './viewmodel.js';import * as CON from './console.js';import * as ST from './store.js';import {Post,level,TONE} from './post.js';import {Probe} from './probe.js';import {Recoil} from './recoil.js';import * as XH from './crosshair.js';import {Range,GUNS} from './range.js';
+import {buildWorld,setRenderer} from './world.js';import {preload} from './tex.js';import {useLight} from './light.js';import * as M from './models.js';import * as A from './audio.js';import * as FX from './fx.js';import * as PR from './profile.js';import * as UI from './ui.js';import {Stage} from './stage.js';import {KNIVES,gloveFor} from '/shared/items.js';import {KnifeAnimationController,preload as preloadKnife} from './knifectl.js';import * as VM from './viewmodel.js';import * as CON from './console.js';import * as ST from './store.js';import {Post,level,TONE} from './post.js';import {Probe} from './probe.js';import {Recoil} from './recoil.js';import * as XH from './crosshair.js';import {Range,GUNS} from './range.js';import {FINISH,parseLook} from '/shared/skins.js';const skinName=l=>{const f=parseLook(l).fin;return f==='std'?', с наклейками':` · ${FINISH[f].name}`};
 const {$,esc,fmt,TEAM}=UI,RAD=Math.PI/180,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const S={sens:1,zoom:1,fov:80,vol:.6,bob:1,q:2,...ST.get('volt')};
 const sight=()=>{S.xh=XH.clean(S.xh||{len:S.cross,gap:S.gap,c:S.cc});if(!S.xhp||typeof S.xhp!=='object')S.xhp={};delete S.cross;delete S.gap;delete S.cc};sight();
@@ -49,7 +49,7 @@ const on={
   joined(m){UI.finding(null);UI.err('');showLoad('Строю карту «'+MAPS[m.map].name+'»');setTimeout(()=>{Object.assign(G,{on:true,id:m.id,code:m.code,mode:m.mode,mapId:m.map});load(m.map);UI.closePage();$('menu').hidden=true;$('hud').hidden=false;$('feed').innerHTML=$('chat').innerHTML='';$('pcode').innerHTML=m.mode==='range'?'Тренировка: мишени не стреляют, деньги и патроны не кончаются':`Код комнаты <b>${m.code}</b>. По нему зайдут друзья.`;PR.startSession();m.mode==='range'?rng.start():rng.stop();lock();hideLoad();if(G.me.hp!=null)gear();if(G.mode==='match'&&G.me.alive===false)note('Раунд уже идёт. Вы появитесь в следующем, а пока смотрите за командой',7)},30);Object.assign(G,{snaps:[],off:null,me:{},id:m.id,mode:m.mode,roster:[]});G.pl.clear()},
   s(m){const o=m.now-now();G.off=G.off==null||Math.abs(o-G.off)>.5?o:Math.max(G.off-.0004,o);G.snaps.push(m);if(G.snaps.length>40)G.snaps.shift();G.ph=m.ph;G.left=m.left;G.act=m.act;G.canBuy=m.buy;G.b=m.b},
   spawn(m){Object.assign(P,{x:m.x,y:m.y,z:m.z,vx:0,vy:0,vz:0,yaw:m.yaw,pitch:0,ground:true,crouch:false});rec.clear();Object.assign(G,{shots:0,blind:0,smooth:0,relEnd:0,shake:0,fresh:true,wantBuy:G.mode==='match'})},
-  me(m){G.me=m;if(m.ammo)G.ammo=m.ammo;if(G.on)gear();if(!$('buy').hidden)UI.buyDraw()},
+  me(m){const x=G.me?.px,w=G.me?.primary;G.me=m;if(m.ammo)G.ammo=m.ammo;if(G.on){gear();/* то же оружие, но с чужой раскраской */if(m.px!==x&&m.primary===w&&G.held===w&&w)hold(w,true)}if(!$('buy').hidden)UI.buyDraw()},
   bought(m){A.play('buy');if(WEAPONS[m.id])hold(m.id)},sold(){A.play('sell')},fix(m){Object.assign(P,{x:m.x,y:m.y,z:m.z,vx:0,vz:0})},
   roster(m){G.roster=m.pl;G.score=m.score;G.round=m.round;txt('sa',''+m.score[0]);txt('sd',''+m.score[1]);for(const t of[0,1])$(t?'sqd':'sqa').innerHTML=m.pl.filter(p=>p.t===t).map(p=>`<i class="${p.al?'':'x'}"></i>`).join('');if(!$('board').hidden)board()},
   round(m){$('banner').hidden=true;FX.clear();A.stop();if(G.mode==='match')note(`Раунд ${m.n}. Закупка: B, в ней F — свой набор`)},
@@ -86,8 +86,12 @@ function gunSnd(id){if(!WEAPONS[id]||WEAPONS[id].cat==='melee')return;const n=ne
 function hold(id,force){if(!id||!arms||(id===G.held&&!force)||!own(id))return;if(G.held&&G.held!==id)G.prev=G.held;G.held=id;G.relEnd=0;G.cook=0;const v=vidOf(id),k=M.HOLD[v].k;G.next=Math.max(G.next,now()+(k==='melee'?.3:.45));G.shots=0;unscope();gunSnd(id);
   // смена предмета: прежний опускается, затем достаётся новый; стрелять можно в те же сроки, что и раньше
   const was=arms.r.id;if(was&&was!==v&&!force&&!(anim.name==='throw'&&anim.tr)){if(!G.hol)anim.holster();G.hol=v}else equip(v);send({t:'held',w:id});hud()}
-function equip(v){G.hol=null;arms.hold(v,PR.paintOf(v));anim.equip(v)}
-function inspect(){if(!arms||G.relEnd||G.scoped||G.cook||G.act>0||anim.busy)return;if(M.HOLD[vidOf(G.held)]){anim.inspect();send({t:'insp'})}}
+// у подобранного оружия остаётся раскраска прежнего владельца
+const paintIn=v=>v===G.me.primary&&G.me.px||PR.paintOf(v);
+function equip(v){G.hol=null;arms.hold(v,paintIn(v));anim.equip(v)}
+// нажатие во время доставания или удара не пропадает: осмотр начнётся, как только рука освободится
+function inspect(){if(arms&&!G.relEnd&&!G.scoped&&!G.cook&&!(G.act>0)&&M.HOLD[vidOf(G.held)]){G.wi=now()+2.4;tryInspect()}}
+function tryInspect(){if(now()>G.wi||G.relEnd||G.scoped||G.cook||G.act>0||fire||alt){G.wi=0;return}if(G.hol||!anim.free)return;G.wi=0;anim.inspect();send({t:'insp'})}
 const unscope=()=>{G.scoped=false;$('scope').hidden=true};
 function reload(){const w=WEAPONS[G.held],a=G.ammo[G.held];if(!w||!a||G.relEnd||a[0]>=w.mag||a[1]<=0)return;if(G.hol)equip(G.hol);G.relStart=now();G.relEnd=now()+w.reload;G.relS=0;G.relE=a[0]===0;unscope();anim.stop();send({t:'reload'})}
 const rec=new Recoil(),rng=new Range(),ea=V(),eb=V();
@@ -165,7 +169,7 @@ function interp(dt){
   }
   for(const[id,g]of dyn.sold)if(!ids.has(id)){scene.remove(g.o);dyn.sold.delete(id);G.pl.delete(id)}
   const syn=(mp,list,mk)=>{const h=new Set();for(const n of list){h.add(n[0]);let o=mp.get(n[0]);if(!o){o=mk(n);scene.add(o);mp.set(n[0],o);o.position.set(n[2],n[3],n[4])}o.position.lerp(V(n[2],n[3],n[4]),Math.min(1,dt*22))}for(const[i,o]of mp)if(!h.has(i)){scene.remove(o);mp.delete(i)}};
-  const n=s.at(-1);syn(dyn.nade,n.g,q=>{const o=M.weapon(q[1]);o.userData.k=q[1];if(o.userData.flame)o.userData.flame.visible=true;return o});syn(dyn.item,n.it,q=>{const o=M.weapon(q[1],'std',true);o.children[0].position.y+=.0;o.rotation.set(0,q[0],Math.PI/2,'YXZ');return o});for(const o of dyn.nade.values()){o.rotation.x+=dt*9;o.rotation.z+=dt*4;if(o.userData.k==='fire')FX.wick(o.localToWorld(V(0,.12,0)),dt)}for(const[,o]of dyn.item)o.children[0].position.x=.03;
+  const n=s.at(-1);syn(dyn.nade,n.g,q=>{const o=M.weapon(q[1]);o.userData.k=q[1];if(o.userData.flame)o.userData.flame.visible=true;return o});syn(dyn.item,n.it,q=>{const o=M.weapon(q[1],q[5]||'std',true);o.children[0].position.y+=.0;o.rotation.set(0,q[0],Math.PI/2,'YXZ');return o});for(const o of dyn.nade.values()){o.rotation.x+=dt*9;o.rotation.z+=dt*4;if(o.userData.k==='fire')FX.wick(o.localToWorld(V(0,.12,0)),dt)}for(const[,o]of dyn.item)o.children[0].position.x=.03;
   const bm=n.b,B=dyn.bomb;B.visible=!!bm&&['down','set','safe'].includes(bm.s);if(B.visible){B.position.set(bm.x,bm.y,bm.z);if(bm.s==='set'){G.beep=(G.beep||0)-dt;G.led=(G.led||0)-dt;if(G.beep<=0){G.beep=Math.max(.11,n.left/38);G.led=.09;A.play('beep',[bm.x,bm.y,bm.z]);FX.flash(V(bm.x,bm.y+.5,bm.z),7,'#ff3a24',7)}const l=Math.max(0,bm.at-t);M.screen(B,l<10?l.toFixed(1):String(Math.ceil(l)),G.led>0)}else M.screen(B,bm.s==='safe'?'СТОП':'----',false)}
 }
 function frame(){requestAnimationFrame(frame);loop()}
@@ -211,7 +215,7 @@ function view(t,dt,sp,w){
   G.sinceShot=(G.sinceShot??9)+dt;
   G.sw[0]*=Math.exp(-dt*11);G.sw[1]*=Math.exp(-dt*11);const sx=Math.max(-.09,Math.min(.09,G.sw[0]*.32)),sy=Math.max(-.07,Math.min(.07,G.sw[1]*.32));
   const b=S.bob*Math.min(1,sp/5)*(P.ground?1:0),ph=G.step/2.2*Math.PI,v=(G.hol&&(anim.name!=='holster'||!anim.tr||anim.t+dt>=anim.tr.d)&&equip(G.hol),G.hol?arms.r.id:vidOf(G.held)),h=M.HOLD[v]||M.HOLD.chizh,k=h.k,W=arms.r.w,u=W.userData,op={},d={px:0,py:0,pz:0,rx:0,ry:0,rz:0};
-  const o=anim.step(dt,A.fx);W.visible=!(anim.name==='throw'&&anim.tr&&anim.t>.12);
+  if(G.wi)tryInspect();const o=anim.step(dt,A.fx);W.visible=!(anim.name==='throw'&&anim.tr&&anim.t>.12);
   // перезарядка и работа затвора после выстрела — такие же дорожки, как осмотр: они ведут оружие, детали и обе руки
   let o2=o;if(G.relEnd)o2=M.reloadAt(G.held,t-G.relStart,G.relE);else if(w?.recoil&&!G.hol&&!o){o2=M.shotState(W,G.sinceShot,G.ammo[G.held]?.[0]===0);const c=M.cycleClip(v);if(c){while(G.cyS<c.snd.length&&G.sinceShot>=c.snd[G.cyS][0])A.fx(c.snd[G.cyS++][1],v)}}
   G.ck=(G.ck||0)+((G.cook?1:0)-(G.ck||0))*Math.min(1,dt*12);if(anim.name!=='throw'||!anim.tr){const c=G.ck*(G.held==='fire'?.32:1);d.px+=.05*c;d.py+=.12*c;d.pz+=.14*c;d.rx+=.5*c}
@@ -231,7 +235,7 @@ function overlay(w){
   // линии стоят на границе разброса: пули ложатся внутри них
   XH.hud($('cross'),S.xh,vis,Math.min(80,XH.px(sp,cam.fov,innerHeight)),XH.px(off[1],cam.fov,innerHeight),-XH.px(off[0],cam.fov,innerHeight));
   const st=siteAt(map,P.x,P.z),b=G.b,it=G.snaps.at(-1)?.it||[];G.near=G.me.alive&&it.find(q=>Math.hypot(q[2]-P.x,q[4]-P.z)<1.8);
-  const nb=b?.s==='set'&&Math.hypot(b.x-P.x,b.z-P.z)<1.7;txt('hint',!G.me.alive||G.act>0?'':G.me.bomb&&st?`Удерживайте E: установить на узле ${st.n}`:nb&&G.me.team?'Удерживайте E: отключить':G.near?`E: взять «${WEAPONS[G.near[1]]?.name}»`:'');
+  const nb=b?.s==='set'&&Math.hypot(b.x-P.x,b.z-P.z)<1.7;txt('hint',!G.me.alive||G.act>0?'':G.me.bomb&&st?`Удерживайте E: установить на узле ${st.n}`:nb&&G.me.team?'Удерживайте E: отключить':G.near?`E: взять «${WEAPONS[G.near[1]]?.name}»${G.near[5]?skinName(G.near[5]):''}`:'');
   $('prog').hidden=!(G.act>0);if(G.act>0){$('prog').firstChild.textContent=G.me.team?(G.me.kit?'Отключение с декодером':'Отключение'):'Установка';$('prog').querySelector('i').style.transform=`scaleX(${G.act})`}
   let best=null,bd=1e9;for(const l of[...map.labels,...map.sites.map(s=>({name:'Узел '+s.n,x:s.x+s.w/2,z:s.z+s.d/2}))]){const d=Math.hypot(l.x-P.x,l.z-P.z);if(d<bd){bd=d;best=l}}txt('place',bd<13?best.name:'');
   const N=440,g=$('mini').getContext('2d'),z=9.2;g.save();g.clearRect(0,0,N,N);g.translate(N/2,N/2);g.rotate(P.yaw);g.scale(z,z);g.translate(-P.x,-P.z);g.drawImage(mini,0,0,map.W,map.H);
@@ -244,9 +248,9 @@ size();
 try{
   await Promise.all([M.loadModels(),document.fonts.load('800 20px "Sofia Sans Condensed"','АB')]);$('loadt').textContent='Готовлю материалы';await preload(['gun','fabric','stockwood','metal','concrete']);
   ICON=M.icons([...Object.keys(WEAPONS),...Object.keys(KNIVES),...NADES,'bomb']);
-  UI.init({S,apply,save:()=>ST.put('volt',S),send,server,radar,icon:i=>ICON[i]||'',me:()=>G.me,who:()=>{A.init();return{name:PR.me.name,look:PR.look()}},stage:q=>{if(!stage)return;const o=typeof q==='object'&&q?q:null,a=o?o.team:q??0,v=o?o.skin:q==null&&PR.me.fav&&PR.has(PR.me.fav)?PR.me.fav:PR.skin(a),k=a+'-'+v+'-'+PR.glove()+PR.paintOf(a?'linza':'granit');stage.look(!!o);if(stage.k!==k){stage.k=k;stage.dress(a,v,a?'linza':'granit',PR.glove(),PR.paintOf(a?'linza':'granit'))}if(o)stage.act(o.pose);else stage.act('idle')}});
+  UI.init({S,apply,save:()=>ST.put('volt',S),send,server,radar,icon:i=>ICON[i]||'',me:()=>G.me,who:()=>{A.init();return{name:PR.me.name,look:PR.look()}},stage:q=>{if(!stage)return;preloadKnife(PR.knife());const o=typeof q==='object'&&q?q:null,a=o?o.team:q??0,v=o?o.skin:q==null&&PR.me.fav&&PR.has(PR.me.fav)?PR.me.fav:PR.skin(a),k=a+'-'+v+'-'+PR.glove()+PR.paintOf(a?'linza':'granit');stage.look(!!o);if(stage.k!==k){stage.k=k;stage.dress(a,v,a?'linza':'granit',PR.glove(),PR.paintOf(a?'linza':'granit'))}if(o)stage.act(o.pose);else stage.act('idle')}});
   apply();$('loadt').textContent='Готовлю сцену';const mm=MAPS.blacksite||MAPS.caravan;stage=new Stage(mm,mm.stage||[31,33,-Math.PI/2]);stage.k='0-0';stage.dress(0,PR.me.fav&&PR.has(PR.me.fav)?PR.me.fav:PR.skin(0),'granit',PR.glove());
-  $('menu').hidden=false;hideLoad();
+  $('menu').hidden=false;hideLoad();setTimeout(()=>preloadKnife(PR.knife()),300);
 }catch(e){console.error(e);$('loadt').textContent='Не удалось загрузить игру: '+e.message}
 CON.init({cls:()=>G.on&&G.me.alive?VM.classOf(G.held):null,changed:()=>UI.vmChanged?.(),toggle(v){if(!G.on)return;if(v){for(const k in K)K[k]=false;fire=alt=false;if(!G.test)document.exitPointerLock?.()}else if($('pause').hidden&&$('buy').hidden)lock()}});
 connect();frame();window.__v={VM,CON,anim,inspect,vidOf,G,P,K,send,hold,S,cam,dyn,loop,ren,post,UI,PR,M,A,FX,get stage(){return stage},get arms(){return arms},get scene(){return scene},vs,vcam,rec,rng,XH,showBuy,reload,set(f){fire=trig=f}};

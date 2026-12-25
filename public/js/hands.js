@@ -3,12 +3,13 @@ import * as T from 'three';import {loadBin,geo,maps} from './bin.js';import {det
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),cl=x=>x<0?0:x>1?1:x,sm=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)},FN=['index','middle','ring','pinky'],F5=[...FN,'thumb'];
 // strap — цвет ремешка, guard — защита костяшек, cut — обрезанные пальцы; base — цвет издалека
 export const STYLE={
-  field:{base:'#33373e',strap:'#2c2f34'},
+  field:{base:'#42474f',strap:'#3b3f46',lift:1.75},
   rigger:{base:'#6b4527',strap:'#5a3a20',cut:1,hem:'#4b2f1a'},
-  dunes:{base:'#a48e69',strap:'#7d6a4a',guard:{c:'#40382c',r:.66}},
-  forge:{base:'#1d1d20',strap:'#2a2a2d',guard:{c:'#17171a',r:.40,m:.15}},
-  rime:{base:'#c3ccd2',strap:'#8b98a3',guard:{c:'#8d9aa5',r:.36,m:.55}},
+  dunes:{base:'#a48e69',strap:'#7d6a4a',guard:{c:'#40382c',r:.66},nap:['#c9b48a',.35,.55]},
+  forge:{base:'#1d1d20',strap:'#2a2a2d',guard:{c:'#17171a',r:.46,m:.1,coat:[.55,.24]},lift:1.3},
+  rime:{base:'#c3ccd2',strap:'#8b98a3',guard:{c:'#8d9aa5',r:.36,m:.55},nap:['#eef5fa',.4,.5]},
   watch:{base:'#26392f',strap:'#3b352a',guard:{c:'#a87d35',r:.34,m:.92}},
+  wraps:{base:'#c4b79c',strap:'#8d8068',cut:1,hem:'#b3a588',nostrap:1,nap:['#d9cdb2',.5,.62]},
 };
 let D=null,DS=null,DA=null,RQ,RP,RM,HB=null;
 export async function loadHands(restQ,restP,restM){RQ=restQ;RP=restP;RM=restM;[D,DS,DA]=await Promise.all(['hand','sleeve','arm'].map(n=>loadBin(`/assets/hands/${n}.bin`)));for(const n of F5)J[n]={p:D.joints[n],r:D.r[n]};THUMB.d0.set(...D.thumb.d).normalize();THUMB.p0.set(...D.thumb.p);THUMB.p0.addScaledVector(THUMB.d0,-THUMB.p0.dot(THUMB.d0)).normalize()}
@@ -23,11 +24,14 @@ export function fitBones(b){
 }
 const TX={},texOf=k=>TX[k]??=maps('/assets/hands/'+k);
 export const gloveReady=id=>Promise.all([STYLE[id]?id:'field','strap','sleeve_loose','arm'].map(k=>texOf(k).ready));
-const GM={};export function gloveMats(id){return GM[id]??=(()=>{const st=STYLE[id]||STYLE.field,t=texOf(id),s=texOf('strap'),std=(q,o)=>new T.MeshStandardMaterial({map:q.c,normalMap:q.n,aoMap:q.o,roughnessMap:q.o,metalnessMap:q.o,roughness:1,metalness:1,...o}),g=st.guard;
-  return{st,skin:std(t),strap:std(s,{color:new T.Color(st.strap).multiplyScalar(1.9)}),hard:g&&new T.MeshStandardMaterial({color:g.c,roughness:g.r,metalness:g.m||0,vertexColors:true}),hem:st.hem&&new T.MeshStandardMaterial({color:st.hem,roughness:.6,vertexColors:true})}})()}
+// вблизи у ткани виден ворс, у литых накладок — зерно и блеск; издалека хватает простого материала
+let flat=null;const FLAT=()=>flat??=(()=>{const t=new T.DataTexture(new Uint8Array([128,128,255,255]),1,1);t.needsUpdate=true;return t})();
+const lit=(m,k=1)=>{m.color.setScalar(k);return m}; // тёмная ткань чуть светлее рисунка: иначе в тени пропадают швы и складки
+const GM={};export function gloveMats(id,fp){return GM[id+(fp?1:0)]??=(()=>{const st=STYLE[id]||STYLE.field,t=texOf(id),s=texOf('strap'),std=(q,o)=>new T.MeshStandardMaterial({map:q.c,normalMap:q.n,aoMap:q.o,roughnessMap:q.o,metalnessMap:q.o,roughness:1,metalness:1,...o}),g=st.guard;
+  return{st,skin:lit(st.nap&&fp?new T.MeshPhysicalMaterial({map:t.c,normalMap:t.n,aoMap:t.o,roughnessMap:t.o,metalnessMap:t.o,roughness:1,metalness:1,sheen:st.nap[1],sheenColor:st.nap[0],sheenRoughness:st.nap[2]}):std(t),st.lift),strap:std(s,{color:new T.Color(st.strap).multiplyScalar(1.9)}),hard:g&&(fp?detail(new T.MeshPhysicalMaterial({color:g.c,roughness:g.r,metalness:g.m||0,vertexColors:true,normalMap:FLAT(),clearcoat:g.coat?.[0]||0,clearcoatRoughness:g.coat?.[1]||0}),g.m>.3?'gsteel':'gpoly',14,14,g.m>.3?.22:.42):new T.MeshStandardMaterial({color:g.c,roughness:g.r,metalness:g.m||0,vertexColors:true})),hem:st.hem&&new T.MeshStandardMaterial({color:st.hem,roughness:.6,vertexColors:true})}})()}
 const GC={};
 // сетки одной кисти: [[геометрия, материал]…]
-function pieces(side,glove,fp){const id=STYLE[glove]?glove:'field',m=gloveMats(id),S=SF(side),h=RP['hand'+S],g=n=>GC[n+side]??=geo(D,D.g[n],{mirror:side<0,at:[h.x,h.y,h.z]}),l=[[g((m.st.cut?'cut':'full')+(fp?'A':'')),m.skin],[g('strap'),m.strap]];if(fp)l.push([g('rim'),m.strap]);if(m.hard)l.push([g('guard_'+id),m.hard]);if(m.hem)l.push([g('hem'),m.hem]);return l}
+function pieces(side,glove,fp){const id=STYLE[glove]?glove:'field',m=gloveMats(id,fp),S=SF(side),h=RP['hand'+S],g=n=>GC[n+side]??=geo(D,D.g[n],{mirror:side<0,at:[h.x,h.y,h.z]}),l=[[g((m.st.cut?'cut':'full')+(fp?'A_':'_')+id),m.skin]];if(!m.st.nostrap)l.push([g('strap'),m.strap]);if(fp)l.push([g('rim_'+id),m.strap]);if(m.hard)l.push([g('guard_'+id),m.hard]);if(D.g['plate_'+id])l.push([g('plate_'+id),m.hard]);if(m.hem)l.push([g('hem_'+id),m.hem]);return l}
 // добавить кисти к скелету бойца; root — узел, где лежат его сетки, bm — матрица привязки
 export function addHands(b,root,bm,glove,sh,fp){
   const M=fitBones(b),out=[];for(const side of[1,-1]){const S=SF(side),bs=D.bones.map(n=>b[n+S]),sk=new T.Skeleton(bs,D.bones.map(n=>M[side][n].clone().invert()));
@@ -104,7 +108,7 @@ export function wrap(sdf,only){
 }
 // большой палец: ищем положение, при котором подушечка ложится в точку goal на предмете, не проходя сквозь него и сквозь указательный
 const TH={d:V(.80,-.34,.50).normalize(),p:V(-.10,-.55,-.83)};
-export function thumbTo(sdf,goal,pose,seed){
+export function thumbTo(sdf,goal,pose,seed,hard){ // hard — несколько начальных положений и жёсткий запрет входить в предмет
   const j=J.thumb.p.map(p=>V(...p)),v=[1,2,3].map(k=>j[k].clone().sub(j[k-1])),R=J.thumb.r,base=Bm(THUMB.d0,THUMB.p0).invert(),ax0=THUMB.d0.clone().cross(THUMB.p0).normalize(),M=new T.Matrix4(),r1=Q(),pt=[V(),V(),V(),V()],ax=V(),d=V(),p=V(),a=V(),pad=V();
   // указательный палец как цепочка шаров
   const idx=[];for(const[f,n]of[['i','index'],['m','middle']]){const q=J[n],A=pose[f];let c=V(...q.p[0]),g=0;for(let k=0;k<3;k++){const l=V(...q.p[k+1]).distanceTo(V(...q.p[k]));g+=A[k];for(const e of[.15,.5,.85])idx.push([c.x+Math.cos(g)*l*e,c.y-Math.sin(g)*l*e,c.z,q.r[k]]);c.x+=Math.cos(g)*l;c.y-=Math.sin(g)*l}}
@@ -112,10 +116,10 @@ export function thumbTo(sdf,goal,pose,seed){
   const get=x=>{d.copy(d0).addScaledVector(p0,x[0]).addScaledVector(e0,x[1]).normalize();p.copy(p0).addScaledVector(e0,x[2]);p.addScaledVector(d,-p.dot(d)).normalize();return{d:d.clone(),p:p.clone(),f:[x[3],x[4]]}};
   const cost=x=>{get(x);r1.setFromRotationMatrix(M.copy(Bm(d,p)).multiply(base));ax.copy(ax0).applyQuaternion(r1);pt[0].copy(j[0]);pt[1].copy(v[0]).applyQuaternion(r1).add(pt[0]);pt[2].copy(v[1]).applyQuaternion(r1).applyAxisAngle(ax,x[3]).add(pt[1]);pt[3].copy(v[2]).applyQuaternion(r1).applyAxisAngle(ax,x[3]+x[4]).add(pt[2]);pad.copy(p).applyAxisAngle(ax,x[3]+x[4]);
     a.copy(pt[3]).lerp(pt[2],.3).addScaledVector(pad,R[3]*.95);let c=a.distanceToSquared(goal)*9e3;
-    for(const[k,e]of[[0,.75],[1,.25],[1,.6],[1,1],[2,.35],[2,.7],[2,1]]){a.copy(pt[k]).lerp(pt[k+1],e);const r=(R[k]+(R[k+1]-R[k])*e)*.96,g=sdf(a.x,a.y,a.z)-r;if(g<0)c+=g*g*9e4;if(k)for(const q of idx){const w=Math.hypot(a.x-q[0],a.y-q[1],a.z-q[2])-(r+q[3])*.92;if(w<0)c+=w*w*4e4}}
+    for(const[k,e]of[[0,.75],[1,.25],[1,.6],[1,1],[2,.35],[2,.7],[2,1]]){a.copy(pt[k]).lerp(pt[k+1],e);const r=(R[k]+(R[k+1]-R[k])*e)*.96,g=sdf(a.x,a.y,a.z)-r;if(g<0)c+=g*g*(hard?6e5:9e4);if(k)for(const q of idx){const w=Math.hypot(a.x-q[0],a.y-q[1],a.z-q[2])-(r+q[3])*.92;if(w<0)c+=w*w*4e4}}
     const lim=(v,l,h)=>{const o=v<l?l-v:v>h?v-h:0;return o*o*40};c+=.35*(x[0]*x[0]+x[1]*x[1])+.25*x[2]*x[2]+.05*x[3]*x[3]+.08*(x[4]-.25)**2;c+=lim(x[0],-.45,.55)+lim(x[1],-.5,.5)+lim(x[2],-.6,.6)+lim(x[3],-.05,.95)+lim(x[4],-.12,1.2);return c};
-  let x=[0,0,0,s0.f[0],s0.f[1]],b=cost(x);for(let st=.24;st>.006;st*=.62)for(let it=0;it<10;it++){let ok=false;for(let k=0;k<5;k++)for(const g of[st,-st]){const y=x.slice();y[k]+=g;const c=cost(y);if(c<b-1e-7){b=c;x=y;ok=true}}if(!ok)break}
-  return get(x);
+  let X=null,B=1e9;for(const z of hard?[[0,0,0],[.3,0,0],[-.25,.2,0],[0,-.3,.2],[.25,.3,-.2],[-.2,-.25,-.3]]:[[0,0,0]])for(const o of hard?[0,.35]:[0]){let x=[...z,s0.f[0]+o,s0.f[1]+o],b=cost(x);for(let st=.24;st>.006;st*=.62)for(let it=0;it<10;it++){let ok=false;for(let k=0;k<5;k++)for(const g of[st,-st]){const y=x.slice();y[k]+=g;const c=cost(y);if(c<b-1e-7){b=c;x=y;ok=true}}if(!ok)break}if(b<B){B=b;X=x}}
+  return get(X);
 }
 // большой палец цепочкой шаров [x,y,z,r] — для проверки просвета
 export function thumbChain(t){

@@ -17,33 +17,42 @@ function nest(id,F,G){if(!NEST[id]){F.pose(G.hand,new T.Matrix4().copy(selfMatri
 function sink(F,R){let m=0;for(const q of F.points())for(let i=0;i<q.length;i+=3){const y=-q[i+1];if(y<-.004)continue;const h=R.at(q[i],q[i+2]);if(h>0&&h-y>m)m=h-y}return m}
 function digits(id,F,o,h,out,j){
   const c=wrap((x,y,z)=>F.at(x,y,z)),r=gripOf(id);if(h.i&&!o.oi)c.i=h.i;if(o.hk)c.i=c.i.map((v,k)=>v+(HOOK[k]-v)*Math.min(1,o.hk));let op=0;FN.forEach((f,q)=>{const u=o[OC[q]]||0;op+=u/4;for(let k=0;k<3;k++)out[j*NF+q*3+k]=Math.min(c[f][k],c[f][k]+(OPEN[f][k]-c[f][k])*u)});
-  let u=o.ot||0,b=-9,bu=u;for(let v=u;v<=2.001;v+=.125){let g=9;for(const[x,y,z,q]of thumbChain(thumbAt(r.pose.t,v)))g=Math.min(g,F.at(x,y,z)-q);if(g>b+.0002){b=g;bu=v}if(g>-.0012){bu=v;break}}out[j*NF+12]=bu;out[j*NF+13]=op*.05}
+  out[j*NF+13]=op*.05}
+// Большой палец: просвет в каждый момент для 17 раскрытий, потом самый дешёвый путь по времени. Палец уходит из-под рукояти и возвращается именно тогда, когда дорога свободна, а не сквозь неё
+const TU=17,thumbRow=(F,t,cl,j)=>{for(let v=0;v<TU;v++){let g=9;for(const[x,y,z,q]of thumbChain(thumbAt(t,v/8)))g=Math.min(g,F.at(x,y,z)-q);cl[j*TU+v]=g*1e3}};
+function thumbPath(cl,n,want,base){
+  const C=new Float32Array(n*TU),B=new Uint8Array(n*TU),lim=Math.max(1,-base+.3);
+  for(let j=0;j<n;j++)for(let v=0;v<TU;v++){const p=Math.max(0,-cl[j*TU+v]-lim),d=v-want[j]*8;let b=0,m=1e9;if(!j)m=0;else for(let k=Math.max(0,v-3);k<=Math.min(TU-1,v+3);k++){const c=C[(j-1)*TU+k]+.08*(v-k)*(v-k);if(c<m){m=c;b=k}}C[j*TU+v]=m+p*p*.5+.02*d*d;B[j*TU+v]=b}
+  const out=new Float32Array(n);let v=0;for(let k=1;k<TU;k++)if(C[(n-1)*TU+k]<C[(n-1)*TU+v])v=k;for(let j=n-1;j>=0;j--){out[j]=v/8;v=B[j*TU+v]}return out}
 const FF=['index','middle','ring','pinky'],clearOf=(F,f,A)=>{let g=9;for(const[x,y,z,r]of fingerChain(f,A)){const d=F.at(x,y,z)-r;if(d<g)g=d}return g};
 function* work(id,tr){
   if(tr.arc&&!tr.c.px)solveArc(id,tr);
-  const F=fieldFor(id),h=HOLD[id],G=gripOf(id),n=Math.ceil(tr.d*HZ)+1,f=new Float32Array(n*NF),tmp=new Float32Array(n*NF),O=[],K=[],R=new T.Matrix4(),set=(j,g)=>F.pose(G.hand,K[j],O[j].fa||0,O[j].fb||0,g);const N=nest(id,F,G);let pa=0,pb=0;
+  const F=fieldFor(id),h=HOLD[id],G=gripOf(id),n=Math.ceil(tr.d*HZ)+1,f=new Float32Array(n*NF),tmp=new Float32Array(n*NF),O=[],K=[],R=new T.Matrix4(),set=(j,g)=>F.pose(G.hand,K[j],O[j].fa||0,O[j].fb||0,g);const N=nest(id,F,G),cl=new Float32Array(n*TU),rest=new Float32Array(TU);F.pose(G.hand,new T.Matrix4().copy(selfMatrix(null,at0(id,null))));thumbRow(F,G.pose.t,rest,0);let pa=0,pb=0;
   for(let j=0;j<n;j++){const o=sample(tr,Math.min(tr.d,j/HZ)),a=o.fa||0,b=o.fb||0;if(!j){pa=a;pb=b}o._g=Math.min(.003,(Math.abs(a-pa)+Math.abs(b-pb))*HZ*.0002);pa=a;pb=b;O.push(o);K.push(new T.Matrix4().copy(selfMatrix(o,at0(id,o))));set(j,0);tmp[j*NF]=o.up>.045?0:Math.min(.05,sink(F,N));if(j%8===7)yield}
   slide(tmp,n,0,4,5,Math.max);blur(tmp,n,0,3);const li=new Float32Array(n);
-  for(let j=0;j<n;j++){li[j]=tmp[j*NF];O[j].li=(O[j].li||0)+li[j];K[j].copy(selfMatrix(O[j],at0(id,O[j])));set(j,O[j]._g);digits(id,F,O[j],h,f,j);if(j%8===7)yield}
-  for(let c=0;c<NF;c++){if(c<12)slide(f,n,c,4,6,Math.min);else if(c===12)slide(f,n,c,4,6,Math.max);blur(f,n,c,2)}
+  for(let j=0;j<n;j++){li[j]=tmp[j*NF];O[j].li=(O[j].li||0)+li[j];K[j].copy(selfMatrix(O[j],at0(id,O[j])));set(j,O[j]._g);digits(id,F,O[j],h,f,j);thumbRow(F,G.pose.t,cl,j);if(j%8===7)yield}
+  const th=thumbPath(cl,n,O.map(o=>Math.min(2,o.ot||0)),rest[0]);for(let j=0;j<n;j++)f[j*NF+12]=th[j];
+  for(let c=0;c<NF;c++){if(c<12)slide(f,n,c,4,6,Math.min);blur(f,n,c,c===12?1:2)}
   // после сглаживания каждый палец проверяется ещё раз: где задевает — выпрямляется заранее
   for(let it=0;it<3;it++){let bad=0;tmp.fill(0);for(let j=0;j<n;j++){set(j,0);for(let q=0;q<4;q++){if(!q&&(h.i&&!O[j].oi||O[j].hk>.05)){tmp[j*NF]=0;continue} // палец в кольце
       const A=[0,1,2].map(k=>f[j*NF+q*3+k]);let u=0,c=clearOf(F,FF[q],A);if(c<-.0010){let bu=0,bc=c;for(u=.1;u<=1.001;u+=.1){c=clearOf(F,FF[q],A.map(v=>v*(1-u)));if(c>bc+.0001){bc=c;bu=u}if(c>-.0006)break}u=c>-.0006?u:bu;bad++}tmp[j*NF+q]=u}if(j%8===7)yield}
-    for(let j=0;j<n;j++){const o=O[j],u=f[j*NF+12];set(j,0);const cl=v=>{let g=9;for(const[x,y,z,r]of thumbChain(thumbAt(G.pose.t,v)))g=Math.min(g,F.at(x,y,z)-r);return g};let c=cl(u),bu=u,bc=c;if(c<-.0022){for(let v=u+.12;v<=2.01;v+=.12){c=cl(v);if(c>bc+.0001){bc=c;bu=v}if(c>-.0012)break}bad++}tmp[j*NF+4]=bu-u;if(j%16===15)yield}
-    if(!bad)break;slide(tmp,n,4,3,4,Math.max);blur(tmp,n,4,2);for(let j=0;j<n;j++)f[j*NF+12]=Math.min(2,f[j*NF+12]+tmp[j*NF+4]);for(let q=0;q<4;q++){slide(tmp,n,q,4,5,Math.max);blur(tmp,n,q,2);for(let j=0;j<n;j++)for(let k=0;k<3;k++)f[j*NF+q*3+k]*=1-tmp[j*NF+q]}}
+    if(!bad)break;for(let q=0;q<4;q++){slide(tmp,n,q,4,5,Math.max);blur(tmp,n,q,2);for(let j=0;j<n;j++)for(let k=0;k<3;k++)f[j*NF+q*3+k]*=1-tmp[j*NF+q]}}
   tr.li=li;tr.n=n;tr.f=f}
-export function bake(id,tr){if(!tr.f)for(const _ of work(id,tr));return tr}
+let cur=null; // дорожка, которую сейчас считают понемногу: если она понадобилась раньше, досчитывается остаток, а не всё заново
+export function bake(id,tr){if(!tr.f){const g=cur?.tr===tr?cur.g:work(id,tr);for(const _ of g);if(cur?.tr===tr)cur=null}return tr}
 // значения дорожки вместе с пальцами
 export function sampleKnife(tr,t){const o=sample(tr,t);if(!tr.f)return o;const x=Math.min(tr.n-1.001,Math.max(0,t*HZ)),i=x|0,k=x-i;for(let c=0;c<NF;c++){const a=tr.f[i*NF+c],b=tr.f[Math.min(tr.n-1,i+1)*NF+c];o['f'+c]=a+(b-a)*k}o.li=(o.li||0)+tr.li[i]+(tr.li[Math.min(tr.n-1,i+1)]-tr.li[i])*k;return o}
-const clips=p=>[p.idle,p.draw,p.holster,...p.attack,p.heavy,...[p.inspect].flat()],JOBS=[];let run=0;
+const clips=p=>[p.idle,p.draw,...[p.inspect].flat(),...p.attack,p.heavy,p.holster],JOBS=[];let run=0;
 // заранее просчитать все движения ножа понемногу, не больше 5 мс за раз, чтобы кадр не дёргался
-export function preload(id){const p=PROFILES[id];if(!p||p.ready)return p;p.ready=true;for(const c of clips(p))JOBS.push([id,c]);if(!run){run=1;let g=null;const f=()=>{const t=performance.now();while(performance.now()-t<5){if(!g){let j;while((j=JOBS.shift())&&j[1].f);if(!j){run=0;return}g=work(...j)}if(g.next().done)g=null}setTimeout(f,6)};setTimeout(f,0)}return p}
+export function preload(id){const p=PROFILES[id];if(!p||p.ready)return p;p.ready=true;for(const c of clips(p))JOBS.push([id,c]);if(!run){run=1;const f=()=>{const t=performance.now();while(performance.now()-t<5){if(!cur){let j;while((j=JOBS.shift())&&j[1].f);if(!j){run=0;return}cur={tr:j[1],g:work(...j)}}if(cur.g.next().done)cur=null}setTimeout(f,6)};setTimeout(f,0)}return p}
 // ---------- контроллер
 export class KnifeAnimationController extends Anim{
   constructor(){super();this.pf=null;this.id='';this.state='none';this.it=0;this.jn=null;this.mt=0;this.md=0;this.last=null;this.vel={};this.at=0;this.ai=0;this.idleFor=9;this.lw=null;this.lt=0}
   // предмет в руке сменился: для ножа берётся его профиль, для остального — общие дорожки по виду
   equip(id){this.id=id;this.pf=PROFILES[id]?preload(id):null;loadKnife(id);this.last=null;this.at=0;this.draw()}
   clip(name,i=0){const p=this.pf;if(p)return name==='draw'?p.draw:name==='insp'?[p.inspect].flat()[i%[p.inspect].flat().length]:name==='holster'?p.holster:i<0?p.heavy:p.attack[i%p.attack.length];const own=(name==='draw'?GDRAW:name==='insp'?GINSP:{})[this.id];if(own)return clip(own);const k=HOLD[this.id]?.k;return trackOf(name==='draw'?DRAW:name==='insp'?INSPECT:HOLSTER,this.id,k)}
+  // нож переходит в осмотр прямо из доставания и удара, как только лёг в ладонь: стык сглажен
+  get free(){if(!this.pf||!this.tr)return super.free;const k={draw:this.tr.free??.62,slash:.62,insp:.93}[this.name];return k!=null&&this.t>=this.tr.d*k}
   draw(){this.play(this.clip('draw'),'draw')}
   inspect(){this.play(this.clip('insp',this.ai++),'insp')} // варианты осмотра идут по кругу
   holster(){this.play(this.clip('holster'),'holster')}
