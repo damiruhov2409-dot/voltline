@@ -1,0 +1,38 @@
+# Метка вида v0.5.0 запускает сборку: GitHub проверяет игру, собирает VOLTLINE.exe и прикладывает его к релизу.
+name: VOLTLINE.exe
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Текст релиза и сверка версии
+        run: node .github/notes.mjs "$GITHUB_REF_NAME" > notes.md
+        shell: bash
+      - name: Библиотеки
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+        shell: bash
+      - name: Проверка карт и матчей
+        run: node maps-check.js && node test.js
+        shell: bash
+      - name: Сборка
+        run: npm --prefix desktop run build
+        shell: bash
+      - name: Запуск готового файла
+        run: node desktop/smoke.mjs dist/VOLTLINE.exe
+        shell: bash
+      - name: Релиз
+        run: gh release create "$GITHUB_REF_NAME" dist/VOLTLINE.exe --verify-tag --title "VOLTLINE ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
