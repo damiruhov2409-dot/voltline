@@ -61,7 +61,7 @@ function shipyard(){
   [[23,20],[56,22],[8,46],[36,41]].forEach(([x,z])=>m.prop('tank',x,z));
   m.label('Склад',28,11);m.label('Канал',26,28);m.label('Набережная',28,49);m.label('Сухой док',53,5);m.label('Пирс',55,54);
   return Object.assign(m,{id:'shipyard',name:'Соляная верфь',desc:'Сухой док внизу, пирс наверху, канал посередине',
-    pal:{wall:['plaster',3.2,'#f3e2c4'],wall2:['brick',2.2,'#ffffff'],floor:['paving',4,'#f0e2c8'],roof:['concrete',5,'#cbbfa8'],trim:'#a89b84',paint:['#2f6f73','#8c4a2c','#3f5a6b'],accent:'#d98a2b',sky:['#3b74ad','#dfe3da'],fog:'#d9d6c8',sun:'#ffe9c9',sunI:4.2,hemi:['#bcd6ef','#9b8464'],hemiI:.7,dir:[.5,.75,.42]}}).finish(4242);
+    pal:{wall:['plaster',3.2,'#f3e2c4'],wall2:['brick',2.2,'#ffffff'],floor:['paving',4,'#f0e2c8'],roof:['concrete',5,'#cbbfa8'],trim:'#a89b84',paint:['#2f6f73','#8c4a2c','#3f5a6b'],accent:'#d98a2b',grade:{ex:1.02,sat:1.02,con:1.05,lift:[-.004,.002,.008],gain:[1.02,1,.98]},ray:.024,sky:['#3b74ad','#dfe3da'],fog:'#d9d6c8',sun:'#ffe9c9',sunI:4.2,hemi:['#bcd6ef','#9b8464'],hemiI:.7,dir:[.5,.75,.42]}}).finish(4242);
 }
 function greenhouse(){
   const m=builder(72,72,5);
@@ -90,7 +90,7 @@ function greenhouse(){
   m.prop('dome',44,5,1);m.prop('dome',27,54,.8);
   m.label('Атриум',36,29);m.label('Восточная галерея',60,20);m.label('Теплица',60,36);m.label('Пруд',12,44);m.label('Западная тропа',10,18);
   return Object.assign(m,{id:'greenhouse',name:'Оранжерея',desc:'Круглый атриум с деревом и два зелёных крыла',
-    pal:{wall:['concrete',4,'#f4f5ee'],wall2:['brick',2.2,'#e8dccd'],floor:['moss',4,'#f2f2ea'],roof:['concrete',5,'#b9bdb0'],trim:'#8b9084',paint:['#3d5b46','#6d7467','#7c5a3a'],accent:'#7fae4a',sky:['#5a8fb5','#e6ebe2'],fog:'#d3dccf',sun:'#fff4dc',sunI:3.7,hemi:['#cfe3ee','#77835f'],hemiI:.8,dir:[-.45,.8,.4]}}).finish(777);
+    pal:{wall:['concrete',4,'#f4f5ee'],wall2:['brick',2.2,'#e8dccd'],floor:['moss',4,'#f2f2ea'],roof:['concrete',5,'#b9bdb0'],trim:'#8b9084',paint:['#3d5b46','#6d7467','#7c5a3a'],accent:'#7fae4a',grade:{ex:1.02,sat:.98,con:1.04,lift:[0,.004,.004],gain:[1.01,1.01,.97]},ray:.034,sky:['#5a8fb5','#e6ebe2'],fog:'#d3dccf',sun:'#fff4dc',sunI:3.7,hemi:['#cfe3ee','#77835f'],hemiI:.8,dir:[-.45,.8,.4]}}).finish(777);
 }
 function observatory(){
   const m=builder(84,58,5.5);
@@ -115,7 +115,7 @@ function observatory(){
   [[3,4],[17,5],[15,38],[24,54],[45,54],[70,20],[80,38],[70,50],[42,17],[26,40]].forEach(([x,z],i)=>m.prop('pine',x,z,.9+(i%3)*.25));
   m.label('Серпантин',8,18);m.label('Зал линз',34,34);m.label('Терраса',31,17);m.label('Зеркала',70,26);m.label('Ледник',38,46);
   return Object.assign(m,{id:'observatory',name:'Обсерватория',desc:'Горная станция в сумерках, снег и телескопы',
-    pal:{wall:['stone',4,'#e6e4e6'],wall2:['concrete',4,'#d3d5da'],floor:['snow',4.5,'#f4f6fb'],roof:['snow',6,'#ffffff'],trim:'#77787f',paint:['#4a5260','#6a4632','#39505a'],accent:'#e0a03c',sky:['#4d6691','#f0cdb4'],fog:'#c9c4cc',sun:'#ffd2a6',sunI:3.6,hemi:['#b8cbea','#8f8e98'],hemiI:.85,dir:[.72,.5,-.42]}}).finish(99);
+    pal:{wall:['stone',4,'#e6e4e6'],wall2:['concrete',4,'#d3d5da'],floor:['snow',4.5,'#f4f6fb'],roof:['snow',6,'#ffffff'],trim:'#77787f',paint:['#4a5260','#6a4632','#39505a'],accent:'#e0a03c',grade:{ex:.98,sat:.96,con:1.05,lift:[0,.002,.012],gain:[1.03,1,.97]},ray:.026,sky:['#4d6691','#f0cdb4'],fog:'#c9c4cc',sun:'#ffd2a6',sunI:3.6,hemi:['#b8cbea','#8f8e98'],hemiI:.85,dir:[.72,.5,-.42]}}).finish(99);
 }
 function caravan(){
   const m=builder(80,64,5.2);
@@ -147,7 +147,7 @@ function caravan(){
   m.awnings=[[19,5,6,7,3.5],[32,5,5,7,3.7],[30,14,5,4,3.4],[60,7,6,4,4.1],[63,15,6,4,4.2],[69,29,4,5,3.6],[52,33,6,5,3.6],[7,43,5,4,3.4],[28,53,6,6,3.6],[45,53,5,6,3.5],[5,20,7,4,3.4]];
   m.label('Ворота',9,9);m.label('Ткацкий ряд',30,8);m.label('Базар',65,20);m.label('Площадь',32,33);m.label('Арык',8,28);m.label('Постоялый двор',13,56);m.label('Гончарная',45,56);m.label('Караульня',70,38);
   return Object.assign(m,{id:'caravan',name:'Караван',desc:'Пустынный городок: базар на террасе и постоялый двор',
-    pal:{wall:['adobe',4.6,'#ece0cc'],wall2:['plaster',4.2,'#e6dccb'],floor:['sand',4.5,'#ecdfc8'],roof:['adobe',5,'#cfbd9f'],trim:'#b3a184',paint:['#2f6a78','#8a4a2a','#6d5a2e'],accent:'#b8322a',sky:['#3f7fb8','#ecdcbc'],fog:'#e2cfa8',sun:'#ffe6bd',sunI:4.6,hemi:['#c3dbef','#b8925e'],hemiI:.75,dir:[-.55,.72,-.38]}}).finish(31337);
+    pal:{wall:['adobe',4.6,'#ece0cc'],wall2:['plaster',4.2,'#e6dccb'],floor:['sand',4.5,'#ecdfc8'],roof:['adobe',5,'#cfbd9f'],trim:'#b3a184',paint:['#2f6a78','#8a4a2a','#6d5a2e'],accent:'#b8322a',grade:{ex:.98,sat:.94,con:1.06,lift:[0,.002,.010],gain:[1.02,1,.97]},ray:.03,sky:['#3f7fb8','#ecdcbc'],fog:'#e2cfa8',sun:'#ffe6bd',sunI:4.6,hemi:['#c3dbef','#b8925e'],hemiI:.75,dir:[-.55,.72,-.38]}}).finish(31337);
 }
 // BLACKSITE — закрытый завод: склад, турбинный зал, яма градирни, коллектор под цехами, погрузочная площадка.
 function blacksite(){
@@ -190,7 +190,7 @@ function blacksite(){
   m.fz=[[14,5,20,14,'slab'],[50,4,21,17,'slab'],[50,26,14,11,'slab'],[54,37,4,6,'slab'],[17,45,26,5,'pit'],[32,41,4,4,'pit'],[29,24,18,17,'pit'],[13,53,34,8,'gravel'],[64,48,5,10,'slab'],[35,5,12,13,'slab']];
   m.label('Проходная',8,37);m.label('Склад',26,17);m.label('Эстакада',41,16);m.label('Турбинный зал',62,19);m.label('Градирня',38,38);m.label('Пультовая',57,35);m.label('Коллектор',26,47);m.label('Пути',29,55);m.label('Погрузка',55,53);m.label('Вахта',78,32);
   return Object.assign(m,{id:'blacksite',name:'BLACKSITE',desc:'Закрытый завод: турбинный зал, яма градирни и коллектор под цехами',style:'industrial',stage:[54.3,54.7,2.2],
-    pal:{wall:['panel',5,'#c2c1bb'],wall2:['brick',2.2,'#b08f7c'],inner:['plaster',4.5,'#a9aca4'],floor:['asphalt',7,'#ffffff'],fl:{slab:['slab',6,'#b9b9b4'],pit:['slab',5,'#97a29c'],gravel:['sand',4,'#8f8b84']},stair:['tread',1.6,'#a8acad'],dado:'#44605c',ground:['#6b675e','#54574f'],hills:5,amb:.06,roof:['concrete',5,'#7d8082'],trim:'#6d7174',paint:['#5b3a2a','#36474f','#6b6a3c'],accent:'#d8a02c',sky:['#6d86a0','#e2d3bd'],fog:'#bdbcb6',sun:'#ffe0b8',sunI:4.6,hemi:['#cdd9e6','#857b6e'],hemiI:1.25,dir:[-.62,.56,.46]}}).finish(9137);
+    pal:{wall:['panel',5,'#c2c1bb'],wall2:['brick',2.2,'#b08f7c'],inner:['plaster',4.5,'#a9aca4'],floor:['asphalt',7,'#ffffff'],fl:{slab:['slab',6,'#b9b9b4'],pit:['slab',5,'#97a29c'],gravel:['sand',4,'#8f8b84']},stair:['tread',1.6,'#a8acad'],dado:'#44605c',ground:['#6b675e','#54574f'],hills:5,amb:.06,roof:['concrete',5,'#7d8082'],trim:'#6d7174',paint:['#5b3a2a','#36474f','#6b6a3c'],accent:'#d8a02c',grade:{ex:1.06,sat:.95,con:1.07,lift:[-.002,.003,.010],gain:[1.03,1,.96]},ray:.028,sky:['#6d86a0','#e2d3bd'],fog:'#bdbcb6',sun:'#ffe0b8',sunI:4.6,hemi:['#cdd9e6','#857b6e'],hemiI:1.25,dir:[-.62,.56,.46]}}).finish(9137);
 }
 // DUST DISTRICT — старый город: ворота, дом с двором, крытый базар, цистерна под улицами, площадь с часовой башней.
 function dust(){
@@ -233,7 +233,7 @@ function dust(){
   [[3,43],[13,32],[50,24],[66,24],[79,36],[64,40],[24,35]].forEach(([x,z],i)=>m.prop('palm',x,z,.9+(i%3)*.16));
   m.label('Городские ворота',9,58);m.label('Западная улица',7,28);m.label('Караван-сарай',36,18);m.label('Дом с двором',17,26);m.label('Площадь',33,34);m.label('Базар',56,31);m.label('Цистерна',33,49);m.label('Красильный ряд',35,56);m.label('Площадь мастеров',58,57);m.label('Цитадель',74,14);
   return Object.assign(m,{id:'dust',name:'DUST DISTRICT',desc:'Старый город: крытый базар, цистерна под улицами и площадь мастеров',style:'oldtown',
-    pal:{wall:['lime',4.5,'#e2c9a0'],wall2:['lime',4.5,'#d0a27c'],walls:[['lime',4.5,'#e6cfa6'],['lime',4.8,'#d9a27c'],['lime',4.2,'#efe6d2'],['lime',4.6,'#c9b48e'],['lime',5,'#a9bdb8']],inner:['lime',4.2,'#e4d4b8'],fl:{slab:['paving',3.4,'#c9a98a'],tile:['tile',2,'#ffffff'],pav:['paving',4,'#e0cfae']},stair:['stone',2.4,'#cdb995'],ground:['#c9ac7c','#a98c62'],hills:14,amb:.07,floor:['cobble',3.4,'#e6d9c4'],roof:['concrete',5,'#a8957a'],trim:'#a99676',paint:['#3b6b6a','#7a4a2c','#8c6a34'],accent:'#b8502a',sky:['#5b8fc0','#f3d9b4'],fog:'#dcc6a2',sun:'#ffdcae',sunI:4.8,hemi:['#cfe0ee','#b0906a'],hemiI:1.05,dir:[.58,.60,-.52]}}).finish(5171);
+    pal:{wall:['lime',4.5,'#e2c9a0'],wall2:['lime',4.5,'#d0a27c'],walls:[['lime',4.5,'#e6cfa6'],['lime',4.8,'#d9a27c'],['lime',4.2,'#efe6d2'],['lime',4.6,'#c9b48e'],['lime',5,'#a9bdb8']],inner:['lime',4.2,'#e4d4b8'],fl:{slab:['paving',3.4,'#c9a98a'],tile:['tile',2,'#ffffff'],pav:['paving',4,'#e0cfae']},stair:['stone',2.4,'#cdb995'],ground:['#c9ac7c','#a98c62'],hills:14,amb:.07,floor:['cobble',3.4,'#e6d9c4'],roof:['concrete',5,'#a8957a'],trim:'#a99676',paint:['#3b6b6a','#7a4a2c','#8c6a34'],accent:'#b8502a',grade:{ex:.98,sat:.93,con:1.06,lift:[-.002,.002,.012],gain:[1.03,1,.97]},ray:.032,sky:['#5b8fc0','#f3d9b4'],fog:'#dcc6a2',sun:'#ffdcae',sunI:4.8,hemi:['#cfe0ee','#b0906a'],hemiI:1.05,dir:[.58,.60,-.52]}}).finish(5171);
 }
 // FROSTLINE — полярная станция: ледяная пещера, лабораторный блок, буровая и антенное поле.
 function frost(){
@@ -265,14 +265,14 @@ function frost(){
   m.spawns=[[6,26,8,9],[69,29,10,10]];
   m.via={A:[[26,10],[46,26],[30,31]],B:[[24,51],[46,41],[28,44]]};
   m.lit(40,4,20,18,4.1,{i:2.1,r:12}); m.lit(23,26,14,12,3.12,{k:'tube',c:'#e4f1ff',i:1.3,s:4,r:8}); m.lit(50,34,12,5,2.82,{k:'tube',c:'#ffe2bd',i:1.1,s:4,r:7}); m.lit(53,53,4,5,4.3,{k:'tube',c:'#e4f1ff',i:1.2,r:7});
-  for(const[x,z]of[[19,8],[24,12.5],[29,8.5],[33,12]])m.lamp(x,-.4,z,'#4fb6e8',7,1.3,'none');
+  for(const[x,z]of[[19,8],[24,12.5],[29,8.5],[33,12]])m.lamp(x,-.4,z,'#8fcdea',7.5,1.15,'none');
   m.post(14.4,40.4,-1,0,'#dcecff'); m.post(5.5,24.4,0,-1,'#dcecff'); m.post(12.4,55.4,0,-1,'#dcecff'); m.post(38.5,24.6,0,1,'#dcecff'); m.post(49.4,39.4,-1,0,'#dcecff'); m.post(44.6,59.4,1,0,'#dcecff'); m.post(64.4,43.6,-1,0,'#dcecff'); m.post(67.6,39.4,1,0,'#dcecff'); m.post(77.4,10.6,-1,0,'#dcecff'); m.post(76.4,53.4,-1,0,'#dcecff'); m.post(15.5,28.5,0,1,'#dcecff'); m.post(38.4,48.6,-1,0,'#dcecff');
   m.decor.push({k:'helipad',x:9,y:0,z:31},{k:'mast',x:51,y:6.5,z:40.8,h:19},{k:'mast',x:35,y:6.5,z:22,h:15},{k:'radome',x:58,y:6.4,z:26,r:3.6},{k:'radome',x:20,y:6.4,z:20,r:2.8},{k:'radome',x:72,y:6.4,z:57,r:3},{k:'mast',x:64,y:6.5,z:8,h:14});
   m.fz=[[40,4,20,18,'tread'],[22,26,16,12,'slab'],[50,34,12,5,'slab'],[53,53,4,5,'slab'],[17,6,18,8,'icef'],[44,43,21,17,'icef2']]; m.wz=[[13,5,28,10,'ice'],[5,41,8,15,'rock'],[13,48,31,8,'rock'],[5,8,8,17,'rock'],[26,38,5,10,'rock']];
   m.motes={k:'snow',c:'#ffffff',n:2600,wind:[1.7,.8]}; m.steam=[[44,1.5,6,1.2],[56,1.5,19,1.2],[62,3.0,57,1.3],[50.5,5.0,13,1.6],[21,3.5,27,.8]];
   m.label('Вертодром',8,34);m.label('Ледяная пещера',26,9);m.label('Буровая',56,16);m.label('Лаборатория',30,32);m.label('Двор',42,30);m.label('Переход',57,36);m.label('Каньон',21,51);m.label('Антенное поле',50,57);m.label('Пост связи',55,55);m.label('Жилой блок',74,33);
   return Object.assign(m,{id:'frost',name:'FROSTLINE',desc:'Полярная станция: ледяная пещера, буровая и антенное поле под сиянием',style:'polar',
-    pal:{wall:['hull',5,'#d8dde0'],wall2:['hull',5,'#c96a35'],walls:[['hull',5,'#dfe4e6'],['hull',5,'#c9683a'],['hull',5,'#dfe4e6'],['hull',5,'#4c6a84'],['hull',5,'#cfd6d9']],wzm:{ice:['rock',4,'#a9d6ee'],rock:['rock',5,'#dfe7f0']},inner:['hull',5,'#dfe4e6'],fl:{tread:['tread',1.8,'#9aa3a8'],slab:['slab',4,'#aeb9c0'],icef:['packed',4,'#a8d4ea'],icef2:['packed',6,'#f2f7ff']},stair:['tread',1.6,'#aab4ba'],ground:['#e9eff7','#c3d0e0'],hills:26,amb:.09,aurora:.75,floor:['packed',5,'#ffffff'],roof:['packed',6,'#ffffff'],trim:'#6e7780',paint:['#c4612a','#33506a','#5d676e'],accent:'#e07a2c',sky:['#1d3354','#9fb2c6'],fog:'#93a6ba',sun:'#ffd9c4',sunI:2.4,hemi:['#9fbde0','#8b97a8'],hemiI:1.0,dir:[.66,.34,.60]}}).finish(2903);
+    pal:{wall:['hull',5,'#d8dde0'],wall2:['hull',5,'#c96a35'],walls:[['hull',5,'#dfe4e6'],['hull',5,'#c9683a'],['hull',5,'#dfe4e6'],['hull',5,'#4c6a84'],['hull',5,'#cfd6d9']],wzm:{ice:['rock',4,'#c6e0ec'],rock:['rock',5,'#dfe7f0']},inner:['hull',5,'#dfe4e6'],fl:{tread:['tread',1.8,'#9aa3a8'],slab:['slab',4,'#aeb9c0'],icef:['packed',4,'#a8d4ea'],icef2:['packed',6,'#f2f7ff']},stair:['tread',1.6,'#aab4ba'],ground:['#e9eff7','#c3d0e0'],hills:26,amb:.09,aurora:.75,floor:['packed',5,'#ffffff'],roof:['packed',6,'#ffffff'],trim:'#6e7780',paint:['#c4612a','#33506a','#5d676e'],accent:'#e07a2c',grade:{ex:.98,sat:.88,con:1.06,lift:[-.002,.002,.012],gain:[1.02,1,.99]},ray:.022,sky:['#1d3354','#9fb2c6'],fog:'#93a6ba',sun:'#ffd9c4',sunI:2.4,hemi:['#9fbde0','#8b97a8'],hemiI:1.0,dir:[.66,.34,.60]}}).finish(2903);
 }
 export const MAPS={blacksite:blacksite(),dust:dust(),frost:frost(),caravan:caravan(),shipyard:shipyard(),greenhouse:greenhouse(),observatory:observatory()};
 export const siteAt=(m,x,z)=>m.sites.find(s=>x>=s.x&&x<s.x+s.w&&z>=s.z&&z<s.z+s.d);

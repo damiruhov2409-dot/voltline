@@ -1,19 +1,13 @@
 // Профиль игрока хранится в браузере: уровень, кредиты, статистика, раскраски, внешний вид, набор закупки.
-import {ITEMS} from '/shared/items.js';
-export const FINISH={
-  std:{r:0,name:'Заводская',price:0,desc:'Металл, полимер и дерево как с завода'},
-  ember:{r:1,name:'Тлеющий уголь',price:300,desc:'Чёрный корпус, тёмно-красные накладки'},
-  dune:{r:1,name:'Дюна',price:300,desc:'Песочный полимер и бронза'},
-  taiga:{r:2,name:'Тайга',price:450,desc:'Тёмная зелень и светлое дерево'},
-  rime:{r:3,name:'Изморозь',price:600,desc:'Белая керамика и холодная сталь'},
-  brass:{r:4,name:'Старая латунь',price:900,desc:'Латунь, потёртая до блеска'},
-};
+import {ITEMS} from '/shared/items.js';import {FINISH,STICKER,packLook} from '/shared/skins.js';import * as ST from './store.js';
+export {FINISH,STICKER};
 export const LOOKS=[['Сапёр','Следопыт','Кочегар'],['Щит','Штурман','Техник']];
-const base=()=>({name:'',xp:0,v:2,cr:1000,look:[0,0],own:['std'],fin:{},items:['blade','field'],eq:{knife:'blade',glove:'field'},got:{},fav:null,kit:['granit','armor','helmet','smoke'],st:{m:0,w:0,k:0,d:0,a:0,hs:0,sh:0,hit:0,plant:0},notes:[{t:'Добро пожаловать. За убийства и победы в матчах начисляются опыт и кредиты. На кредиты берут ножи, перчатки и раскраски.',at:Date.now(),n:1}],last:[]});
+const base=()=>({name:'',xp:0,v:2,cr:1000,look:[0,0],own:['std'],fin:{},stk:[],stick:{},items:['blade','field'],eq:{knife:'blade',glove:'field'},got:{},fav:null,kit:['granit','armor','helmet','smoke'],st:{m:0,w:0,k:0,d:0,a:0,hs:0,sh:0,hit:0,plant:0},notes:[{t:'Добро пожаловать. За убийства и победы в матчах начисляются опыт и кредиты. На кредиты берут ножи, перчатки и раскраски.',at:Date.now(),n:1}],last:[]});
 export let me=base();
-try{const s=JSON.parse(localStorage.voltProfile||'null');if(s){me={...me,...s,st:{...me.st,...s.st},eq:{...me.eq,...s.eq}};if(!s.v){me.v=2;me.cr+=1000;me.notes.unshift({t:'Открылся магазин ножей и перчаток. Начислено 1000 кредитов.',at:Date.now(),n:1})}}else me.name=localStorage.voltName||''}catch{}
+try{const s=ST.get('voltProfile');if(s){me={...me,...s,st:{...me.st,...s.st},eq:{...me.eq,...s.eq}};if(!s.v){me.v=2;me.cr+=1000;me.notes.unshift({t:'Открылся магазин ножей и перчаток. Начислено 1000 кредитов.',at:Date.now(),n:1})}}else me.name=localStorage.voltName||''}catch{}
 const subs=new Set();export const onChange=f=>subs.add(f);
-export function save(){try{localStorage.voltProfile=JSON.stringify(me)}catch{}subs.forEach(f=>f())}
+export function save(){ST.put('voltProfile',me);subs.forEach(f=>f())}
+ST.onSync('voltProfile',s=>{Object.assign(me,s);subs.forEach(f=>f())});
 export const need=l=>500+150*(l-1);
 export function level(xp=me.xp){let l=1;while(xp>=need(l)){xp-=need(l);l++}return{l,xp,need:need(l)}}
 export function note(t){me.notes.unshift({t,at:Date.now(),n:1});me.notes.length=Math.min(20,me.notes.length)}
@@ -22,6 +16,13 @@ export function earn(xp,cr){const a=level().l;me.xp+=xp;me.cr+=cr;run.xp+=xp;run
 export const stat=(k,n=1)=>{me.st[k]=(me.st[k]||0)+n};
 export function buyFinish(id){const f=FINISH[id];if(!f||me.own.includes(id)||me.cr<f.price)return false;me.cr-=f.price;me.own.push(id);note(`Раскраска «${f.name}» теперь в инвентаре.`);save();return true}
 export const finish=id=>me.own.includes(me.fin[id])?me.fin[id]:'std';
+// наклейки: купленную можно клеить на любое оружие сколько угодно раз, у каждого образца четыре места
+export function buySticker(id){const s=STICKER[id];if(!s||me.stk.includes(id)||me.cr<s.price)return false;me.cr-=s.price;me.stk.push(id);note(`Наклейка «${s.name}» теперь в инвентаре.`);save();return true}
+export const stickers=id=>[0,1,2,3].map(i=>{const s=me.stick[id]?.[i];return s&&me.stk.includes(s)?s:null});
+export function stickOn(id,i,s){const a=stickers(id);a[i]=s||null;if(a.some(Boolean))me.stick[id]=a;else delete me.stick[id];save()}
+// раскраска и наклейки одной строкой: её понимают модель, витрина и сервер
+export const paintOf=(id,fin=finish(id))=>packLook(fin,stickers(id));
+const guns=()=>{const r={};for(const id of new Set([...Object.keys(me.fin),...Object.keys(me.stick)])){const l=paintOf(id);if(l!=='std')r[id]=l}return r};
 
 // ---------- предметы: купленное хранится в items, надетое в eq (нож, перчатки) и look (агент или форма за каждую команду)
 export const has=id=>me.items.includes(id);
@@ -31,7 +32,7 @@ export const knife=()=>trial.knife||(has(me.eq.knife)&&ITEMS[me.eq.knife]?.type=
 export const glove=()=>{if(trial.glove)return trial.glove;const g=me.eq.glove;return has(g)&&ITEMS[g]?.type==='glove'?g:'field'};
 // вид бойца за команду t: номер стандартной формы или имя агента
 export const skin=t=>{if(trial.agent)return trial.agent;const v=me.look[t];return typeof v==='string'?(has(v)&&ITEMS[v]?.type==='agent'?v:0):Math.max(0,Math.min(2,v|0))};
-export const look=()=>[skin(0),skin(1),knife(),glove()];
+export const look=()=>[skin(0),skin(1),knife(),glove(),guns()];
 export const worn=id=>{const t=ITEMS[id]?.type;return t==='knife'?id===me.eq.knife:t==='glove'?id===me.eq.glove:t==='agent'&&(me.look[0]===id||me.look[1]===id)};
 export function buyItem(id){
   const it=Object.hasOwn(ITEMS,id)&&ITEMS[id];if(!it)return{ok:false,why:'Такого предмета нет'};if(has(id))return{ok:false,why:'Предмет уже есть'};

@@ -1,5 +1,5 @@
 // Вид от первого лица: настройки (угол, сдвиги, слои по видам оружия, пресеты) и анимации оружия и ножей.
-import * as T from 'three';import {WEAPONS} from '/shared/weapons.js';
+import * as T from 'three';import {WEAPONS} from '/shared/weapons.js';import {fold} from './knives.js';import {poseOf} from './grips.js';import {applyParts} from './gunanim.js';
 const cl=(x,a,b)=>Math.max(a,Math.min(b,x)),sm=(a,b,x)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 // ---------- настройки
 export const RANGE={fov:{min:50,max:90,step:1,def:58,unit:'°',name:'Угол обзора рук'},x:{min:-6,max:6,step:.1,def:0,unit:'см',name:'По горизонтали'},y:{min:-6,max:6,step:.1,def:0,unit:'см',name:'По глубине'},z:{min:-6,max:6,step:.1,def:0,unit:'см',name:'По вертикали'}};
@@ -21,59 +21,72 @@ export const current=()=>{const eq=(a,b)=>Object.keys(RANGE).every(k=>a[k]===b[k
 // ---------- дорожки: ключи {t, p:[x,y,z] м, r:[тангаж, рыскание, крен] рад, каналы}. Каналы:
 // F — левая рука свободна, B — левая рука на затворе, rk — затвор назад, ro — правая ладонь раскрыта,
 // w — оборот предмета вокруг кольца/центра, up — подброс, fl — раскрытие складного ножа, tw — оборот вокруг клинка
-const CH=['px','py','pz','rx','ry','rz','F','B','rk','ro','w','up','fl','tw'];
-function track(d,keys,snd=[]){const c={};for(const k of keys){const put=(n,v)=>(c[n]??=[]).push([k.t,v]);if(k.p)k.p.forEach((v,i)=>put('p'+'xyz'[i],v));if(k.r)k.r.forEach((v,i)=>put('r'+'xyz'[i],v));for(const n of CH.slice(6))if(n in k)put(n,k[n])}
+const CH=['px','py','pz','rx','ry','rz','F','B','rk','ro','w','up','ux','uz','fr','wf','wd','gt','hr','fa','fb','an','li','sl','fd','mo','mr','mv','bo','bp','pu','cw','cs','ej','br','sf','xr','xv','rv','lv','sv','hv','bv','cv','hm','th','Wr','Wf','Wd','Wk','Wq','wv','hk'],STEP=new Set(['mv','xv','rv','lv','sv','hv','bv','Wq']),OF=['oi','om','or','op','ot'];
+export function track(d,keys,snd=[]){const c={};for(const k of keys){const put=(n,v)=>(c[n]??=[]).push([k.t,v]);if(k.p)k.p.forEach((v,i)=>put('p'+'xyz'[i],v));if(k.r)k.r.forEach((v,i)=>put('r'+'xyz'[i],v));if(k.e)k.e.forEach((v,i)=>put('e'+'xyz'[i],v));if(k.o)k.o.forEach((v,i)=>put(OF[i],v));if(k.m)k.m.forEach((v,i)=>put('m'+i,v));for(const n of['W','E','K'])if(k[n])k[n].forEach((v,i)=>put(n+'xyz'[i],v));if(k.G)k.G.forEach((v,i)=>put('G'+i,v));if(k.x)k.x.forEach((v,i)=>put('x'+i,v));for(const n of CH.slice(6))if(n in k)put(n,k[n])}
   for(const n in c){const a=c[n];for(let i=0;i<a.length;i++){const p=a[i-1],q=a[i+1],o=a[i];o[2]=p&&q&&(q[1]-o[1])*(o[1]-p[1])>0?(q[1]-p[1])/(q[0]-p[0]):0}}return{d,c,snd}}
 function at(a,t){if(!a)return 0;if(t<=a[0][0])return a[0][1];const e=a.at(-1);if(t>=e[0])return e[1];let i=1;while(a[i][0]<t)i++;const p=a[i-1],q=a[i],h=q[0]-p[0],k=(t-p[0])/h,k2=k*k,k3=k2*k;return p[1]*(2*k3-3*k2+1)+p[2]*h*(k3-2*k2+k)+q[1]*(3*k2-2*k3)+q[2]*h*(k3-k2)}
-export const sample=(tr,t)=>{const o={};for(const n in tr.c)o[n]=at(tr.c[n],t);return o};
+const mono=(a,b,x)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)};
+// где рука в момент t: между опорами a и b, arc — обход вокруг оружия. Перехваты: [начало, конец, опора, дуга]
+export function handAt(list,t,base){let a=base,b=base,k=1,arc=null;for(const m of list){if(t<m[0])break;a=b;b=m[2];k=m[1]>m[0]?mono(m[0],m[1],t):1;arc=m[3]}return{a,b,k,d:arc&&k>0&&k<1?arc.map(v=>v*Math.sin(Math.PI*k)):null}}
+const step=(a,t)=>{let v=a[0][1];for(const k of a){if(k[0]>t)break;v=k[1]}return v};
+export const sample=(tr,t)=>{const o={};for(const n in tr.c)o[n]=STEP.has(n)?step(tr.c[n],t):at(tr.c[n],t);if(tr.L)o.L=handAt(tr.L,t,'l');if(tr.R)o.R=handAt(tr.R,t,'r');return o};
 const O=[0,0,0],TAU=Math.PI*2;
 export const DRAW={
   long:track(.68,[{t:0,p:[.05,-.27,.08],r:[-.62,-.35,.6],F:1},{t:.2,F:1},{t:.34,p:[-.006,.014,-.012],r:[.09,.05,-.07]},{t:.44,F:0},{t:.52,p:[.002,-.004,.004],r:[-.02,0,.02]},{t:.68,p:O,r:O}],[[.1,'draw']]),
   pistol:track(.62,[{t:0,p:[.03,-.25,.06],r:[-.8,-.1,.4],F:1},{t:.2,F:1},{t:.26,p:[-.012,.02,.0],r:[.18,.10,.22]},{t:.42,F:0,p:[.002,-.006,-.004],r:[-.05,0,-.03]},{t:.62,p:O,r:O}],[[.05,'draw']]),
-  knife:track(.5,[{t:0,p:[.07,-.27,.12],r:[-1,-.7,.6]},{t:.2,p:[-.02,.03,-.035],r:[.3,.25,-.25]},{t:.33,p:[.004,-.006,.006],r:[-.06,-.05,.04]},{t:.5,p:O,r:O}],[[.06,'unsheathe']]),
-  zhalo:track(.72,[{t:0,p:[.05,-.27,.10],r:[-.5,-.4,.3],w:-TAU,up:0,ro:0},{t:.18,p:[-.03,.02,-.02],r:[.12,.2,-.1],w:-TAU,up:0,ro:.2},{t:.32,up:.075,ro:1},{t:.46,w:0,up:0,ro:.7,p:[-.02,.0,-.01]},{t:.54,ro:0,p:[-.012,-.02,0],r:[-.1,0,.06]},{t:.72,p:O,r:O}],[[.05,'unsheathe'],[.47,'catch']]),
-  kochevnik:track(.6,[{t:0,p:[.12,-.24,.10],r:[-.3,-1.5,.9]},{t:.24,p:[-.05,.045,-.05],r:[.35,.65,-.45]},{t:.4,p:[.01,-.012,.01],r:[-.10,-.12,.08]},{t:.6,p:O,r:O}],[[.06,'unsheathe']]),
-  serp:track(.95,[{t:0,p:[.05,-.25,.08],r:[-.3,-.3,.3],w:TAU*2.25,ro:1},{t:.2,p:[-.02,.015,-.01],r:[.05,.1,0]},{t:.62,w:0,ro:1,p:[-.015,.02,-.01]},{t:.72,ro:0,p:[.01,-.012,.0],r:[-.12,-.08,.10]},{t:.95,p:O,r:O}],[[.04,'spin'],[.3,'spin'],[.66,'catch']]),
-  mahaon:track(1.05,[{t:0,p:[.05,-.25,.08],r:[-.5,-.4,.5],fl:0,ro:.35},{t:.2,p:[-.02,.02,-.02],r:[.12,.2,.5],fl:0},{t:.42,r:[-.12,-.1,-.55],fl:.45,ro:.7},{t:.62,r:[.12,.12,.42],fl:.8,ro:.6},{t:.8,r:[-.10,-.04,-.18],fl:1,ro:.25,p:[-.01,.0,0]},{t:.9,ro:0},{t:1.05,p:O,r:O}],[[.16,'flick'],[.42,'flick'],[.64,'flick'],[.82,'catch']]),
   nade:track(.52,[{t:0,p:[.05,-.24,.08],r:[-.5,-.2,.5]},{t:.24,p:[-.005,.016,-.01],r:[.1,.06,-.08]},{t:.52,p:O,r:O}],[[.05,'draw']]),
   bomb:track(.6,[{t:0,p:[0,-.26,.06],r:[-.4,0,0]},{t:.34,p:[0,.012,-.008],r:[.05,0,0]},{t:.6,p:O,r:O}],[[.05,'draw']]),
 };
 export const INSPECT={
   long:track(4.1,[{t:0,p:O,r:O,F:0},{t:.5,p:[-.075,.055,-.045],r:[.16,.72,.30]},{t:1.25,p:[-.08,.06,-.045],r:[.22,.82,.38]},{t:1.45,F:0},{t:1.85,p:[-.17,.05,.015],r:[.30,-.55,-.95],F:1},{t:2.75,p:[-.18,.058,.02],r:[.36,-.68,-1.08],F:1},{t:3.2,F:.0,p:[-.05,.02,0],r:[.1,.12,-.1]},{t:3.45,p:[-.01,.012,-.006],r:[.06,.06,.04]},{t:4.1,p:O,r:O}],[[.1,'cloth'],[1.6,'cloth'],[3.2,'grab']]),
   pistol:track(3.5,[{t:0,p:O,r:O,F:0},{t:.3,F:1},{t:.55,p:[-.05,.05,.02],r:[.2,.95,.30]},{t:1.25,p:[-.055,.055,.025],r:[.25,1.1,.38],F:1},{t:1.8,p:[-.085,.045,.03],r:[.35,-.75,-.9],F:1},{t:2.5,p:[-.09,.05,.035],r:[.4,-.85,-1.0],F:1},{t:3.0,F:.0},{t:3.5,p:O,r:O}],[[.1,'cloth'],[1.5,'cloth'],[2.95,'grab']]),
-  blade:track(3.3,[{t:0,p:O,r:O,tw:0},{t:.45,p:[-.10,.06,.02],r:[.12,-.05,-.30]},{t:1.0,tw:0},{t:1.3,p:[-.11,.065,.02],r:[.05,.15,-.15],tw:0},{t:1.9,p:[-.12,.05,-.02],r:[-.1,.1,-.25],tw:-1.35},{t:2.6,p:[-.12,.055,-.02],r:[-.05,.2,-.32],tw:-1.5},{t:3.3,p:O,r:O,tw:0}],[[.1,'cloth'],[1.7,'cloth']]),
-  klyk:track(3.0,[{t:0,p:O,r:O,w:0,up:0,ro:0},{t:.4,p:[-.09,.05,.01],r:[.1,.25,-.2],w:0},{t:.75,ro:.25},{t:.95,w:0,up:.02,ro:1},{t:1.2,up:.105},{t:1.45,w:-TAU,up:0,ro:.8},{t:1.55,ro:0,p:[-.085,.025,.01],r:[.0,.2,-.15]},{t:1.6,tw:0},{t:2.0,p:[-.11,.05,-.02],r:[-.05,.15,-.25],tw:-1.3},{t:2.45,p:[-.11,.055,-.02],r:[0,.2,-.3],tw:-1.4},{t:3.0,p:O,r:O,tw:0}],[[.1,'cloth'],[.95,'spin'],[1.47,'catch']]),
-  zhalo:track(3.4,[{t:0,p:O,r:O,w:0,up:0,ro:0},{t:.4,p:[-.10,.05,.0],r:[-.05,.2,-.1],w:0,up:0},{t:.7,ro:.9,up:.01},{t:1.0,up:.14},{t:1.3,w:-TAU*2,up:0,ro:.85},{t:1.4,ro:0,p:[-.09,.02,.0],r:[-.12,.15,-.05]},{t:1.55,tw:0},{t:2.0,p:[-.12,.055,-.02],r:[-.05,.1,-.3],tw:-1.35},{t:2.75,p:[-.12,.06,-.02],r:[0,.2,-.4],tw:-1.55},{t:3.4,p:O,r:O,tw:0}],[[.1,'cloth'],[.7,'spin'],[1.32,'catch']]),
-  kochevnik:track(3.6,[{t:0,p:O,r:O},{t:.55,p:[-.12,.07,.0],r:[-.15,.55,-.55]},{t:1.4,p:[-.125,.075,.01],r:[-.1,.7,-.65]},{t:1.5,tw:0},{t:2.15,p:[-.12,.055,-.02],r:[-.1,.15,-.2],tw:-1.4},{t:2.85,p:[-.12,.06,-.02],r:[-.05,.25,-.3],tw:-1.55},{t:3.6,p:O,r:O,tw:0}],[[.1,'cloth'],[1.7,'cloth']]),
-  serp:track(3.4,[{t:0,p:O,r:O,w:0,ro:0},{t:.4,p:[-.09,.05,.0],r:[.1,.2,.15],w:0,ro:0},{t:.62,ro:1,w:0},{t:1.75,w:-TAU*4,ro:1,p:[-.09,.055,0]},{t:1.9,ro:0,p:[-.08,.03,0],r:[.0,.1,.0]},{t:2.0,tw:0},{t:2.4,p:[-.10,.07,.0],r:[.1,.35,-.35],tw:.7},{t:2.8,p:[-.10,.075,.0],r:[.12,.4,-.4],tw:.8},{t:3.4,p:O,r:O,tw:0}],[[.1,'cloth'],[.62,'spin'],[.9,'spin'],[1.18,'spin'],[1.46,'spin'],[1.8,'catch']]),
-  mahaon:track(3.9,[{t:0,p:O,r:O,fl:1,ro:0},{t:.4,p:[-.09,.045,.0],r:[.1,.15,.35],fl:1,ro:.4},{t:.7,r:[-.1,-.1,-.6],fl:.5,ro:.7},{t:.95,r:[.1,.1,.5],fl:0,ro:.35},{t:1.25,fl:0,r:[.12,.25,.1]},{t:1.5,r:[-.12,-.1,-.6],fl:.45,ro:.7},{t:1.75,r:[.12,.1,.45],fl:.8,ro:.6},{t:1.95,fl:1,ro:0,r:[-.05,.0,-.1],p:[-.09,.03,0]},{t:2.05,tw:0},{t:2.5,p:[-.12,.055,-.02],r:[-.05,.1,-.25],tw:-1.35},{t:3.2,p:[-.12,.06,-.02],r:[0,.2,-.35],tw:-1.5},{t:3.9,p:O,r:O,tw:0}],[[.45,'flick'],[.72,'flick'],[1.0,'catch'],[1.3,'flick'],[1.55,'flick'],[1.78,'flick'],[1.97,'catch']]),
   nade:track(2.6,[{t:0,p:O,r:O},{t:.5,p:[-.09,.06,.03],r:[.15,.6,-.25]},{t:1.2,p:[-.09,.065,.03],r:[.2,.9,-.3]},{t:1.8,p:[-.08,.06,.03],r:[.1,-.7,.3]},{t:2.6,p:O,r:O}],[[.1,'cloth']]),
   bomb:track(2.2,[{t:0,p:O,r:O},{t:.7,p:[0,.04,.02],r:[.5,0,0]},{t:1.4,p:[0,.04,.02],r:[.5,0,.08]},{t:2.2,p:O,r:O}]),
 };
-// удары ножом: по очереди справа налево и слева направо
-export const SLASH=[track(.46,[{t:0,p:O,r:O},{t:.07,p:[.06,.035,.03],r:[.15,-.55,-.35]},{t:.17,p:[-.17,.0,-.13],r:[-.15,.95,.55]},{t:.25,p:[-.21,-.05,-.08],r:[-.35,1.2,.7]},{t:.46,p:O,r:O}]),track(.46,[{t:0,p:O,r:O},{t:.08,p:[-.17,.03,.0],r:[.05,.9,.5]},{t:.18,p:[.02,.0,-.15],r:[-.10,-.35,-.75]},{t:.26,p:[.09,-.04,-.08],r:[-.25,-.8,-.9]},{t:.46,p:O,r:O}])];
+export const HOLSTER={
+  long:track(.20,[{t:0,p:O,r:O,F:0},{t:.20,p:[.05,-.27,.07],r:[-.55,-.3,.5],F:.6}],[[.03,'cloth']]),pistol:track(.17,[{t:0,p:O,r:O,F:0},{t:.17,p:[.04,-.25,.05],r:[-.7,-.1,.3],F:1}],[[.03,'cloth']]),nade:track(.16,[{t:0,p:O,r:O},{t:.16,p:[.05,-.24,.06],r:[-.4,-.1,.3]}]),bomb:track(.18,[{t:0,p:O,r:O},{t:.18,p:[0,-.26,.05],r:[-.4,0,0]}])};
 export const THROW=track(.55,[{t:0,p:[.05,.12,.14],r:[.5,0,0],ro:0},{t:.1,p:[-.02,.09,-.17],r:[-.5,.1,.1],ro:1},{t:.22,p:[-.08,-.10,-.16],r:[-1.1,.2,.2],ro:1},{t:.4,p:[0,-.27,.0],r:[-.6,0,0]},{t:.55,p:[0,-.27,.0],r:[-.6,0,0]}]);
 export const PIN=track(.4,[{t:0,F:1,B:0},{t:.16,F:0,B:1},{t:.22,F:0,B:1},{t:.4,F:1,B:1}],[[.2,'pin']]);
-export const trackOf=(set,id,k)=>set[id]||(k==='melee'?set.knife||set.blade:set[k])||set.long;
+// прерванная дорожка гаснет: каналы к нулю, руки к обычному хвату, видимость деталей — как в покое
+export function fade(o,k){if(k<1)for(const n in o)if(STEP.has(n))delete o[n];else if(n==='L'||n==='R')o[n].w=k;else o[n]*=k;return o}
+export const trackOf=(set,id,k)=>set[id]||set[k]||set.long;
 // состояние: одна дорожка за раз, прерванный осмотр плавно возвращается
 export class Anim{
   constructor(){this.tr=null;this.t=0;this.k=1;this.name='';this.si=0}
   play(tr,name){this.tr=tr;this.t=0;this.k=1;this.name=name;this.si=0;this.off=false}
   stop(){if(this.tr)this.off=true}
   get busy(){return!!this.tr&&!this.off}
-  step(dt,snd){if(!this.tr)return null;this.t+=dt;if(this.off)this.k=Math.max(0,this.k-dt/.14);else while(this.si<this.tr.snd.length&&this.t>=this.tr.snd[this.si][0])snd(this.tr.snd[this.si++][1]);if(this.k<=0||this.t>=this.tr.d&&this.name!=='throw'){const o=sample(this.tr,this.tr.d);this.tr=null;return o.fl!=null?{fl:1}:null}
-    const o=sample(this.tr,this.t);if(this.k<1)for(const n in o)if(n==='fl')o.fl=1-(1-o.fl)*this.k;else if(n==='w')o.w=Math.abs(o.w%TAU)<.01?0:(o.w-Math.round(o.w/TAU)*TAU)*this.k;else o[n]*=this.k;return o}
+  step(dt,snd){if(!this.tr)return null;this.t+=dt;if(this.off)this.k=Math.max(0,this.k-dt/.14);else while(this.si<this.tr.snd.length&&this.t>=this.tr.snd[this.si][0])snd(this.tr.snd[this.si++][1],this.id);if(this.k<=0||this.t>=this.tr.d&&this.name!=='throw'){this.tr=null;return null}
+    return fade(sample(this.tr,this.t),this.k)}
 }
+// левая рука у ножа: W — запястье и E — локоть в осях камеры, Wr/Wf/Wd — разворот, сгиб, отклонение; G:[щепоть, указание, кулак] — поза пальцев;
+// Wk — доля касания: подушечка пальца (или щепоть) ставится в точку K:[вперёд, вверх, вбок] части Wq (0 корпус, 1 клинок, 2 вторая рукоять) и идёт за ней
+export const LEFT0={Wx:-.34,Wy:-.52,Wz:-.30,Ex:-.36,Ey:-.62,Ez:.06,Wr:0,Wf:0,Wd:0,Wk:0,Wq:0,G0:0,G1:0,G2:0};
 const q0=new T.Quaternion(),e0=new T.Euler(0,0,0,'YXZ');
 // поворот дорожки добавляется в осях камеры поверх обычного положения
-export function applyTrack(o,p,e){p.x+=o.px||0;p.y+=o.py||0;p.z+=o.pz||0;if(o.rx||o.ry||o.rz||o.tw){q0.setFromEuler(e);const d=new T.Quaternion().setFromEuler(e0.set(o.rx||0,o.ry||0,o.rz||0,'YXZ'));q0.premultiply(d);if(o.tw)q0.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),o.tw));e.setFromQuaternion(q0,'YXZ')}}
-// самостоятельное движение предмета в руке: оборот вокруг кольца или центра тяжести, подброс
-export function moveSelf(w,o,h){const c=h.rev?[.0015,.1165]:[h.g[1],-h.g[0]-.02],a=o?.w||0;w.rotation.x=a;w.position.set(0,c[0]-(c[0]*Math.cos(a)-c[1]*Math.sin(a))+(o?.up||0),c[1]-(c[0]*Math.sin(a)+c[1]*Math.cos(a)))}
+export function applyTrack(o,p,e){p.x+=o.px||0;p.y+=o.py||0;p.z+=o.pz||0;if(o.rx||o.ry||o.rz){q0.setFromEuler(e);const d=new T.Quaternion().setFromEuler(e0.set(o.rx||0,o.ry||0,o.rz||0,'YXZ'));q0.premultiply(d);e.setFromQuaternion(q0,'YXZ')}}
+// собственное движение ножа в кисти. H — {g, piv — ось складной части, c — центр вращения, F,P — оси кисти в осях ножа, q — поворот ножа к камере}. Порядок: подброс, сдвиг, перекат, наклон, оборот, опора на клинок
+const mA=new T.Matrix4(),mB=new T.Matrix4(),mC=new T.Matrix4(),mv=(x,y,z)=>mC.makeTranslation(x,y,z),vU=new T.Vector3(),qU=new T.Quaternion(),around=(M,y,z)=>mA.multiply(mv(0,y,z)).multiply(M).multiply(mv(0,-y,-z));
+export function selfMatrix(o,H){
+  mA.identity();if(!o)return mA;const g=n=>o[n]||0,f=H.g[1],z0=-H.g[0];
+  if(g('up')||g('ux')||g('uz')){vU.set(g('ux'),g('up'),g('uz')).applyQuaternion(qU.copy(H.q).invert());mA.multiply(mv(vU.x,vU.y,vU.z))}
+  const li=g('li'),fd=g('fd'),sl=g('sl');if(li||fd||sl)mA.multiply(mv(H.P.x*li+H.F.x*fd,H.P.y*li+H.F.y*fd,H.P.z*li+H.F.z*fd-sl));
+  if(g('hr'))around(mB.makeRotationZ(-g('hr')),f,0);if(g('gt'))around(mB.makeRotationX(g('gt')),f,z0-.03);if(g('w')){const k=H.v?g('wv'):0;around(mB.makeRotationX(g('w')),H.c[0]+(k?(H.v[0]-H.c[0])*k:0),H.c[1]+(k?(H.v[1]-H.c[1])*k:0))}if(g('an'))around(mB.makeRotationX(g('fa')*g('an')),H.piv[1],-H.piv[0]);return mA}
+// запястье, локоть и повороты по настройкам вида и дорожке
+export function handState(view,vm,o,d={}){
+  const g=n=>o?.[n]||0,D=n=>d[n]||0,X=vm.x*.01,Y=vm.z*.01,Z=-vm.y*.01;return{w:new T.Vector3(view.w[0]+g('px')+D('px')+X,view.w[1]+g('py')+D('py')+Y,view.w[2]+g('pz')+D('pz')+Z),e:new T.Vector3(view.e[0]+g('px')*.35+g('ex')+X+D('px'),view.e[1]+g('py')*.35+g('ey')+Y+D('py'),view.e[2]+g('pz')*.35+g('ez')+Z+D('pz')),fr:view.fr+g('fr'),wf:view.wf+g('wf'),wd:view.wd+g('wd')}}
 export {sm};
 // собрать кадр рук: обычное положение + d (отдача, шаг, качание) + дорожка o + настройки игрока vm
 export function place(arms,vid,h,view,vm,o,d={},op={}){
+  if(view.hand)return placeHand(arms,h,view,vm,o,d,op);
   const p=new T.Vector3(...view.p),e=new T.Euler(...view.r,'YXZ'),w=arms.r.w,u=w.userData;if(o)applyTrack(o,p,e);applyTrack(d,p,e);p.x+=vm.x*.01;p.y+=vm.z*.01;p.z-=vm.y*.01;
-  if(h.k==='melee'){moveSelf(w,o,h);if(u.bl){const f=o?.fl??1;u.bl.rotation.z=Math.PI*(1-sm(0,.72,f))-TAU*(1-sm(0,1,f))*0;u.hb.rotation.z=-Math.PI*(1-sm(.22,1,f))}}
-  if(o){op.F=Math.max(op.F||0,o.F||0);op.B=Math.max(op.B||0,o.B||0);op.ro=o.ro||0;if(o.rk!=null&&u.slide){u.slide.position.x=-.034*o.rk;op.bd=[-.034*o.rk,0,0]}}
+  if(o){op.F=Math.max(op.F||0,o.F||0);op.B=Math.max(op.B||0,o.B||0);op.ro=o.ro||0;if(o.L)op.L=o.L;if(o.R)op.R=o.R;if(o.th)op.fo=[0,0,0,0,o.th]}
+  applyParts(u,o);
   arms.r.gun.rotation.order='YXZ';arms.pose(p,e,op);
+}
+
+// рука ведёт предмет: дорожка двигает запястье и локоть, разворачивает предплечье, сгибает кисть; нож следует за кистью
+function placeHand(arms,h,view,vm,o,d,op){
+  const w=arms.r.w,u=w.userData,s=handState(view,vm,o,d);if(d.rx||d.ry||d.rz)s.q=new T.Quaternion().setFromEuler(e0.set((d.rx||0)*.6,(d.ry||0)*.6,(d.rz||0)*.6,'YXZ'));fold(u,o?.fa,o?.fb);if(o?.ro)op.ro=o.ro;
+  op.lh=o&&'Wx'in o?o:null;const H=arms.knife(s);op.pose=o&&'f0'in o?poseOf(arms.r.id,o):null;selfMatrix(o,H).decompose(w.position,w.quaternion,w.scale);arms.poseHand(s,op);
 }

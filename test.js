@@ -1,7 +1,7 @@
 // Боты сами играют матчи на всех картах без окна.
 import assert from 'node:assert';import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';import {Room,hitBody} from './room.js';import {MAPS} from './shared/maps.js';import {WEAPONS,GEAR,recoilAt} from './shared/weapons.js';import {KNIVES,GLOVES,AGENTS,cleanLook} from './shared/items.js';
 // у каждого предмета свой код: одинаковые коды подменяют один предмет другим; blade — штатный нож, он и оружие, и предмет
-{const ids=[KNIVES,GLOVES,AGENTS,WEAPONS,GEAR].flatMap(o=>Object.keys(o));assert.deepEqual(ids.filter((v,i)=>v!=='blade'&&ids.indexOf(v)!==i),[],'повтор кода предмета');for(const a of Object.values(AGENTS))assert(GLOVES[a.glove],'нет перчаток '+a.glove);assert.deepEqual(cleanLook(['нет','ghost','__proto__','raven']),[0,'ghost','blade','field'])}
+{const ids=[KNIVES,GLOVES,AGENTS,WEAPONS,GEAR].flatMap(o=>Object.keys(o));assert.deepEqual(ids.filter((v,i)=>v!=='blade'&&ids.indexOf(v)!==i),[],'повтор кода предмета');for(const a of Object.values(AGENTS))assert(GLOVES[a.glove],'нет перчаток '+a.glove);assert.deepEqual(cleanLook(['нет','ghost','__proto__','raven']),[0,'ghost','blade','field',{}])}
 const body={x:0,y:0,z:-10,crouch:false};
 assert.equal(hitBody(body,[0,1.63,0],[0,0,-1],50).part,'head');assert.equal(hitBody(body,[0,1.1,0],[0,0,-1],50).part,'body');assert.equal(hitBody(body,[0,.4,0],[0,0,-1],50).part,'legs');assert.equal(hitBody(body,[1,1.1,0],[0,0,-1],50),null);
 assert(recoilAt(WEAPONS.granit,10)[0]>recoilAt(WEAPONS.granit,2)[0]);

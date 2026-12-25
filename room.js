@@ -1,7 +1,7 @@
 import {MAPS,siteAt} from './shared/maps.js';
 import {WEAPONS,GEAR,NADES,recoilAt,spreadOf} from './shared/weapons.js';
 import {movePlayer,raycast,sees,floorAt,dirOf,stepNade,heightOf,idx,EYE,EYE_CR,STEP} from './shared/physics.js';
-import {findPath} from './shared/nav.js';import {cleanLook,KNIVES,AGENTS} from './shared/items.js';
+import {findPath} from './shared/nav.js';import {cleanLook,KNIVES,AGENTS} from './shared/items.js';import {FINISH,SK,packLook} from './shared/skins.js';import {SLOT} from './shared/slots.js';
 
 export const TICK=30;
 const RULES={buy:10,live:105,post:5,fuse:40,plant:3,defuse:7,defuseKit:3.5,win:7,half:6,maxMoney:12000};
@@ -14,6 +14,8 @@ let nextId=1;
 
 // боты чаще выходят агентами, иногда в стандартной форме
 const botSkin=()=>Math.random()<.7?pick(Object.keys(AGENTS)):Math.random()*3|0;
+// у ботов часть оружия раскрашена, иногда с наклейками
+const botGuns=()=>{const r={};for(const id in SLOT)if(Math.random()<.4)r[id]=packLook(pick(Object.keys(FINISH)),[0,1,2,3].map(()=>Math.random()<.35?pick(SK):null));return r};
 export class Room{
   constructor({code,map,mode='match',size=5,diff='normal',open=true}){
     this.code=code;this.map=MAPS[map]||MAPS.shipyard;this.mode=mode==='range'?'range':'match';
@@ -27,7 +29,7 @@ export class Room{
   send(p,m){if(p.ws&&p.ws.readyState===1)p.ws.send(JSON.stringify(m))}
   cast(m){const s=JSON.stringify(m);for(const p of this.players.values())if(p.ws&&p.ws.readyState===1)p.ws.send(s)}
   make(name,team,ws){
-    const p={id:nextId++,name,team,ws,bot:!ws,x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,pitch:0,ground:true,crouch:false,hp:0,alive:false,k:0,d:0,a:0,dmgBy:new Map(),money:800,hist:[],budget:1,lastFire:-9,blind:0,use:false,act:0,look:ws?cleanLook(null):cleanLook([botSkin(),botSkin(),pick(Object.keys(KNIVES))]),...this.kit0()};
+    const p={id:nextId++,name,team,ws,bot:!ws,x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,pitch:0,ground:true,crouch:false,hp:0,alive:false,k:0,d:0,a:0,dmgBy:new Map(),money:800,hist:[],budget:1,lastFire:-9,blind:0,use:false,act:0,look:ws?cleanLook(null):cleanLook([botSkin(),botSkin(),pick(Object.keys(KNIVES)),'field',botGuns()]),...this.kit0()};
     this.players.set(p.id,p);return p;
   }
   kit0(){return {primary:null,secondary:'chizh',held:'chizh',armor:0,helmet:false,bought:{},kit:false,he:0,flash:0,smoke:0,fire:0,ammo:{chizh:[WEAPONS.chizh.mag,WEAPONS.chizh.res]},reloadAt:0,insp:0}}
@@ -44,7 +46,7 @@ export class Room{
     if(this.mode==='match'&&c[t]>=this.size) return null;
     const first=this.humans.length===0, p=this.make(name,t,ws);p.look=cleanLook(look); this.fillBots();
     this.send(p,{t:'joined',id:p.id,map:this.map.id,code:this.code,mode:this.mode,open:this.open});
-    if(this.mode==='range'){p.money=RULES.maxMoney;this.spawn(p,0)}
+    if(this.mode==='range'){p.money=RULES.maxMoney;this.spawn(p,0);this.dummies()}
     else if(first){this.score=[0,0];this.round=0;for(const q of this.players.values())Object.assign(q,this.kit0(),{money:800,k:0,d:0,a:0});this.startRound()}
     else if(this.phase==='buy') this.spawn(p,this.team(t).length-1);
     else this.sync(p,true);
@@ -53,7 +55,7 @@ export class Room{
   }
   leave(p){this.remove(p);this.fillBots();this.roster();this.cast({t:'chat',sys:1,text:`${p.name} выходит`})}
   remove(p){if(p.alive&&this.bomb?.carrier===p.id)this.dropBomb(p);this.players.delete(p.id)}
-  roster(){this.cast({t:'roster',score:this.score,round:this.round,win:RULES.win,pl:[...this.players.values()].map(p=>({id:p.id,n:p.name,t:p.team,b:p.bot,k:p.k,d:p.d,a:p.a,m:p.money,al:p.alive,v:p.look[p.team],kn:p.look[2],gl:p.look[3]}))})}
+  roster(){this.cast({t:'roster',score:this.score,round:this.round,win:RULES.win,pl:[...this.players.values()].map(p=>({id:p.id,n:p.name,t:p.team,b:p.bot,k:p.k,d:p.d,a:p.a,m:p.money,al:p.alive,v:p.look[p.team],kn:p.look[2],gl:p.look[3],gs:p.look[4]}))})}
   setPhase(ph,sec){this.phase=ph;this.until=this.now+sec}
   spawn(p,i){
     const [x,z,w,d]=this.map.spawns[p.team],cols=3; 
@@ -83,8 +85,26 @@ export class Room{
     for(const p of this.humans)this.sync(p,true);
     this.cast({t:'round',n:this.round,score:this.score});this.roster();
   }
+  // мишени в тренировке: видны игроку, стоят или ходят вбок; range — какие именно
+  dummies(){this.team(1).forEach((p,i)=>{p.kind=i%2;this.placeDummy(p)})}
   placeDummy(p){
-    const m=this.map;for(let k=0;k<200;k++){const x=rnd(2,m.W-2)|0,z=rnd(2,m.H-2)|0,i=z*m.W+x;if(m.t[i]===0){const y=floorAt(m,x+.5,z+.5);if(y===m.h[i]){p.x=x+.5;p.z=z+.5;p.y=y;p.yaw=rnd(0,6.28);p.hist=[];return}}}
+    const m=this.map,h=this.humans.find(q=>q.alive);p.mv=null;p.kind??=nextId&1;if(h&&this.aimSpot(p,h))return;
+    for(let k=0;k<200;k++){const x=rnd(2,m.W-2)|0,z=rnd(2,m.H-2)|0,i=z*m.W+x;if(m.t[i]===0){const y=floorAt(m,x+.5,z+.5);if(y===m.h[i]){p.x=x+.5;p.z=z+.5;p.y=y;p.yaw=rnd(0,6.28);p.hist=[];return}}}
+  }
+  aimSpot(p,h){
+    const m=this.map,eye=[h.x,h.y+EYE,h.z],go=this.range==='move'||this.range!=='still'&&p.kind,flat=(x,z,y)=>{const i=idx(m,x|0,z|0);return i>=0&&m.t[i]===0&&Math.abs(m.h[i]-y)<.01&&!(m.c&&m.c[i]-m.h[i]<2)};
+    for(let k=0;k<420;k++){
+      const wide=k<240?.75:k<340?1.6:3.14,a=h.yaw+rnd(-wide,wide),d=rnd(7,k%3?26:46),x=(h.x-Math.sin(a)*d|0)+.5,z=(h.z-Math.cos(a)*d|0)+.5;if(x<1||z<1||x>m.W-1||z>m.H-1)continue;const i=idx(m,x|0,z|0);if(i<0||m.t[i]!==0)continue;const y=floorAt(m,x,z);if(y!==m.h[i]||!sees(m,eye,[x,y+1.2,z]))continue;
+      if(this.team(1).some(q=>q!==p&&q.alive&&Math.hypot(q.x-x,q.z-z)<(k<300?3.5:1.5)))continue;const yaw=Math.atan2(x-h.x,z-h.z);let mv=null;
+      if(go){const u=Math.cos(yaw),v=-Math.sin(yaw),dirs=Math.abs(u)>Math.abs(v)?[[Math.sign(u),0],[Math.sign(u),Math.sign(v)],[0,1]]:[[0,Math.sign(v)],[Math.sign(u),Math.sign(v)],[1,0]];
+        for(const[q,r]of dirs){const l=Math.hypot(q,r)||1,sx=q/l,sz=r/l,run=s=>{let n=0;while(n<4&&flat(x+sx*s*(n+.9),z+sz*s*(n+.9),y)&&flat(x+sx*s*(n+.5)+sz*.35,z+sz*s*(n+.5)-sx*.35,y)&&flat(x+sx*s*(n+.5)-sz*.35,z+sz*s*(n+.5)+sx*.35,y))n+=.5;return n},a0=run(-1),b0=run(1);if(a0+b0>=3){mv={x,z,dx:sx,dz:sz,a:-a0,b:b0,s:0,dir:Math.random()<.5?-1:1,sp:rnd(2,4.4),hold:0};break}}
+        if(!mv&&k<400)continue}
+      Object.assign(p,{x,z,y,yaw,pitch:0,hist:[],mv});return true}
+    return false;
+  }
+  walkDummy(p,dt){
+    const v=p.mv,h=this.humans.find(q=>q.alive);if(h)p.yaw=Math.atan2(p.x-h.x,p.z-h.z);if(!v)return;if(v.hold>0){v.hold-=dt;return}
+    const left=v.dir>0?v.b-v.s:v.s-v.a,sp=v.sp*Math.min(1,.25+left/.7);v.s+=v.dir*Math.min(left,sp*dt);p.x=v.x+v.dx*v.s;p.z=v.z+v.dz*v.s;if(left<=sp*dt+.01){v.dir*=-1;v.hold=Math.random()<.4?rnd(.15,.7):0;v.sp=rnd(2,4.4)}
   }
   endRound(win,why){
     if(this.phase!=='live')return;
@@ -105,7 +125,7 @@ export class Room{
     else if(id==='helmet'){if(p.helmet)return;p.helmet=true}
     else if(id==='kit'){if(p.team!==1||p.kit)return;p.kit=true}
     else{if(p[id]>=(g.max||1))return;p[id]++}
-    p.money-=it.price;p.bought[id]=(p.bought[id]||0)+1;this.sync(p,true);this.send(p,{t:'bought',id});
+    if(this.mode!=='range')p.money-=it.price;p.bought[id]=(p.bought[id]||0)+1;this.sync(p,true);this.send(p,{t:'bought',id});
   }
   // вернуть купленное в этом раунде, пока открыта закупка
   sell(p,id){
@@ -142,6 +162,7 @@ export class Room{
         if(!this.shoot(p,m.o,m.d,num(m.at)?Math.max(this.now-.3,Math.min(this.now,m.at)):this.now))this.sync(p,true);break}
       case 'nade':if(num(m.pow))this.throwNade(p,m.k,Math.max(.3,Math.min(1,m.pow)));break;
       case 'buy':this.buy(p,m.id);break;
+      case 'range':if(this.mode==='range'&&['mix','still','move'].includes(m.k)&&this.now-(p.rngAt||-9)>.2){p.rngAt=this.now;this.range=m.k;this.dummies()}break;
       case 'sell':this.sell(p,String(m.id));break;
       case 'drop':if(p.alive){if(p.held==='bomb'){this.dropBomb(p);p.held=p.primary||p.secondary}else this.dropGun(p);this.sync(p,true)}break;
       case 'pick':{const it=this.items.find(i=>Math.hypot(i.x-p.x,i.z-p.z)<2&&Math.abs(i.y-p.y)<2);if(p.alive&&it){this.dropGun(p);this.take(p,it)}break}
@@ -177,7 +198,7 @@ export class Room{
   past(q,at){const h=q.hist;for(let i=h.length-1;i>0;i--)if(h[i-1].t<=at&&h[i].t>=at){const k=(at-h[i-1].t)/(h[i].t-h[i-1].t||1),a=h[i-1],b=h[i];return{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,z:a.z+(b.z-a.z)*k,crouch:b.crouch}}return q}
   hurt(q,v,by,w,head,quiet){
     if(!q.alive)return;v=Math.min(q.hp,v);q.hp-=v;
-    if(by&&by!==q){by.team!==q.team&&q.dmgBy.set(by.id,(q.dmgBy.get(by.id)||0)+v);this.send(by,{t:'hit',v:Math.round(v),head,kill:q.hp<=0.5,x:r2(q.x),y:r2(q.y+heightOf(q)),z:r2(q.z)});}
+    if(by&&by!==q){by.team!==q.team&&q.dmgBy.set(by.id,(q.dmgBy.get(by.id)||0)+v);this.send(by,{t:'hit',q:q.id,v:Math.round(v),head,kill:q.hp<=0.5,x:r2(q.x),y:r2(q.y+heightOf(q)),z:r2(q.z)});}
     if(by)this.send(q,quiet?{t:'ouch',v,hot:1}:{t:'ouch',x:by.x,z:by.z,v});if(q.ai&&by&&!quiet)q.ai.alert={x:by.x,z:by.z,t:this.now};
     if(q.hp<=.5)this.kill(q,by,w,head);this.sync(q);
   }
@@ -187,7 +208,7 @@ export class Room{
     if(this.mode==='match'){this.dropGun(q);if(this.bomb?.carrier===q.id)this.dropBomb(q)}else q.back=this.now+1.5;
     this.cast({t:'kill',by:by?.id,q:q.id,as:as?.id,w,head});this.roster();
   }
-  finishReload(p){const w=WEAPONS[p.held],a=p.ammo[p.held];p.reloadAt=0;if(!w||!a)return;const n=Math.min(w.mag-a[0],a[1]);a[0]+=n;a[1]-=n}
+  finishReload(p){const w=WEAPONS[p.held],a=p.ammo[p.held];p.reloadAt=0;if(!w||!a)return;const n=Math.min(w.mag-a[0],a[1]);a[0]+=n;if(this.mode!=='range')a[1]-=n}
   throwNade(p,k,pow){
     if(!NADES.includes(k)||!p.alive||p[k]<=0||this.phase==='buy'||this.phase==='end')return;p[k]--;
     const d=dirOf(p.yaw,Math.min(1.5,p.pitch+.12)),v=19*pow,y=p.y+(p.crouch?EYE_CR:EYE)-.05;
@@ -230,8 +251,8 @@ export class Room{
     this.now+=dt;const m=this.map;
     for(const p of this.players.values()){
       p.budget=Math.min(2.2,p.budget+7.2*dt);
-      if(p.alive){if(p.reloadAt&&this.now>=p.reloadAt)this.finishReload(p);if(p.bot)this.mode==='range'?0:this.think(p,dt);p.hist.push({t:this.now,x:p.x,y:p.y,z:p.z,crouch:p.crouch});if(p.hist.length>15)p.hist.shift()}
-      else if(this.mode==='range'&&this.now>(p.back||0)){p.money=RULES.maxMoney;this.spawn(p,0);if(p.bot)this.placeDummy(p)}
+      if(p.alive){if(p.reloadAt&&this.now>=p.reloadAt)this.finishReload(p);if(p.bot)this.mode==='range'?this.walkDummy(p,dt):this.think(p,dt);p.hist.push({t:this.now,x:p.x,y:p.y,z:p.z,crouch:p.crouch});if(p.hist.length>15)p.hist.shift()}
+      else if(this.mode==='range'&&this.now>(p.back||0)){if(!p.bot)p.money=RULES.maxMoney;this.spawn(p,0);if(p.bot)this.placeDummy(p)}
     }
     for(const g of [...this.nades]){const vy=g.vy;stepNade(m,g,dt);if(g.k==='fire'&&g.vy>vy+2&&g.y-floorAt(m,g.x,g.z,.3)<.35)g.at=0;if(this.now>=g.at){this.nades.splice(this.nades.indexOf(g),1);this.boom(g)}}
     this.smokes=this.smokes.filter(s=>s.until>this.now);this.burn(dt);

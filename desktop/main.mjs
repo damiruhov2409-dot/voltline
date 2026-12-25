@@ -1,6 +1,7 @@
 // Окно игры для Windows. Сервер матчей работает внутри программы, страница берётся из её же файлов.
 import {app,BrowserWindow,utilityProcess,Menu,protocol,ipcMain,screen} from 'electron';import fs from 'node:fs';import path from 'node:path';
-import {asset} from './files.js';
+import {asset} from './files.js';import * as keep from './keep.js';
+import {discord} from './discord.mjs';
 protocol.registerSchemesAsPrivileged([{scheme:'volt',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,stream:true}}]);
 app.commandLine.appendSwitch('force_high_performance_gpu');Menu.setApplicationMenu(null);
 let win=null;const file=()=>path.join(app.getPath('userData'),'window.json');
@@ -23,7 +24,7 @@ if(!app.requestSingleInstanceLock())app.quit();else{
 async function start(){
   protocol.handle('volt',async q=>{const a=await asset(q.url);return new Response(a.body,{status:a.code,headers:{'content-type':a.type||'text/plain'}})});
   await serve();
-  ipcMain.on('boot',e=>{e.returnValue={host:`127.0.0.1:${port}`,full:conf.full}});
+  ipcMain.on('boot',e=>{e.returnValue={host:`127.0.0.1:${port}`,full:conf.full,keep:keep.read()}});ipcMain.on('keep',(_,o)=>keep.write(o));
   ipcMain.handle('share',async()=>(await ask('share')).list);ipcMain.on('full',(e,v)=>{if(!!v!==conf.full)setFull(v)});
   const area=screen.getPrimaryDisplay().workAreaSize;
   win=new BrowserWindow({title:'VOLTLINE',width:Math.min(1600,area.width),height:Math.min(900,area.height),minWidth:1024,minHeight:640,show:false,fullscreen:conf.full,backgroundColor:'#0b0c0e',
@@ -33,4 +34,5 @@ async function start(){
   w.on('render-process-gone',(_,d)=>{if(d.reason!=='clean-exit')w.reload()});
   win.once('ready-to-show',()=>win.show());win.on('closed',()=>win=null);
   win.loadURL('volt://game/');
+  discord('1585978762628177992','https://cdn.discordapp.com/app-icons/1585978762628177992/eae44b5fa4cd6eb4bb9f86ee0a9dca31.png?size=512');
 }

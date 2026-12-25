@@ -1,0 +1,17 @@
+// Скелет и движения бойцов из набора Quaternius Universal Animation Library (CC0): node tools/build-anim.mjs <папка набора>
+import fs from 'node:fs';import path from 'node:path';
+const [,,ANIM]=process.argv,out='public/assets';fs.mkdirSync(out,{recursive:true});
+const glb=f=>{const b=fs.readFileSync(f),l=b.readUInt32LE(12);return{j:JSON.parse(b.subarray(20,20+l)),bin:b.subarray(28+l)}};
+const N={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16},TA={5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
+const read=(g,i)=>{const a=g.j.accessors[i],bv=g.j.bufferViews[a.bufferView],T=TA[a.componentType],n=a.count*N[a.type],o=(bv.byteOffset||0)+(a.byteOffset||0);return new T(g.bin.buffer.slice(g.bin.byteOffset+o,g.bin.byteOffset+o+n*T.BYTES_PER_ELEMENT))};
+// --- анимации: только нужные клипы, без постоянных дорожек
+const KEEP=['Idle_Loop','Walk_Loop','Jog_Fwd_Loop','Crouch_Fwd_Loop','Crouch_Idle_Loop','Jump_Loop','Death01','Hit_Chest','Hit_Head','Pistol_Aim_Neutral','Pistol_Idle_Loop','Pistol_Reload','Pistol_Shoot','Fixing_Kneeling','Sword_Idle','Sword_Attack'];
+const dir=path.join(ANIM,'Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb'),g=glb(dir),j=g.j,acc=[],bvs=[],buf=[];let off=0;const map=new Map();
+const put=(arr,a,extra={})=>{const b=Buffer.from(arr.buffer,arr.byteOffset,arr.byteLength),pad=(4-b.length%4)%4;bvs.push({buffer:0,byteOffset:off,byteLength:b.length});buf.push(b,Buffer.alloc(pad));off+=b.length+pad;acc.push({bufferView:bvs.length-1,componentType:a.componentType,type:a.type,count:arr.length/N[a.type],...(a.normalized?{normalized:true}:{}),...extra});return acc.length-1};
+const mm=i=>({min:j.accessors[i].min,max:j.accessors[i].max}),cp=i=>{if(!map.has(i))map.set(i,put(read(g,i),j.accessors[i],j.accessors[i].min?mm(i):{}));return map.get(i)};
+for(const m of j.meshes)for(const p of m.primitives){for(const k in p.attributes)if(/TEXCOORD_[1-9]|TANGENT|COLOR/.test(k))delete p.attributes[k];else p.attributes[k]=cp(p.attributes[k]);p.indices=cp(p.indices)}
+for(const s of j.skins)s.inverseBindMatrices=cp(s.inverseBindMatrices);
+j.animations=j.animations.filter(a=>KEEP.includes(a.name)).map(a=>{const samplers=[],channels=[];for(const c of a.channels){const s=a.samplers[c.sampler],o=read(g,s.output),n=j.nodes[c.target.node],k=c.target.path,w=k==='rotation'?4:3,rest=n[k]||(k==='scale'?[1,1,1]:k==='rotation'?[0,0,0,1]:[0,0,0]);let flat=true;for(let i=0;i<o.length&&flat;i++)if(Math.abs(o[i]-o[i%w])>2e-4)flat=false;if(flat&&k!=='rotation'&&rest.every((r,i)=>Math.abs(r-o[i])<1e-3))continue;const t=flat?Float32Array.of(0):null;const input=flat?(map.get('z')??(map.set('z',put(t,{componentType:5126,type:'SCALAR'},{min:[0],max:[0]})),map.get('z'))):cp(s.input);samplers.push({input,output:flat?put(o.slice(0,w),j.accessors[s.output]):cp(s.output),interpolation:flat?'STEP':s.interpolation});channels.push({sampler:samplers.length-1,target:c.target})}return{name:a.name,samplers,channels}});
+j.accessors=acc;j.bufferViews=bvs;j.buffers=[{byteLength:off}];delete j.images;delete j.textures;delete j.samplers;delete j.extensionsUsed;delete j.extensionsRequired;
+let js=Buffer.from(JSON.stringify(j));js=Buffer.concat([js,Buffer.alloc((4-js.length%4)%4,32)]);const h=Buffer.alloc(20),h2=Buffer.alloc(8);h.write('glTF');h.writeUInt32LE(2,4);h.writeUInt32LE(28+js.length+off,8);h.writeUInt32LE(js.length,12);h.write('JSON',16);h2.writeUInt32LE(off,0);h2.write('BIN\0',4);
+fs.writeFileSync(out+'/soldier.glb',Buffer.concat([h,js,h2,...buf]));

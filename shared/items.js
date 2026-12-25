@@ -1,4 +1,5 @@
-// Каталог косметики. Модели ножей и перчаток свои: см. public/js/knives.js и tools/build-hands.mjs.
+// Каталог косметики. Модели ножей и перчаток свои: см. public/js/knives.js и tools/blender/hands.py.
+import {cleanGuns} from './skins.js';import {SLOT} from './slots.js';
 export const RARITY=[{name:'Серийный',c:'#9ba2ac'},{name:'Заказной',c:'#62b8a2'},{name:'Редкий',c:'#dfa54c'},{name:'Именной',c:'#ee5a60'},{name:'Реликвия',c:'#f1e3bd'}];
 // Ножи отличаются только видом и анимациями: урон и скорость у всех одинаковые.
 export const KNIVES={
@@ -6,8 +7,12 @@ export const KNIVES={
   klyk:{name:'Клык',r:1,price:600,desc:'Короткий клинок со скошенным остриём и рукоятью в шнуре.'},
   zhalo:{name:'Жало',r:2,price:900,desc:'Узкий обоюдоострый клинок с долом и витой рукоятью.'},
   kochevnik:{name:'Кочевник',r:2,price:1100,desc:'Тяжёлый изогнутый клинок, рукоять из орехового дерева.'},
-  serp:{name:'Серп',r:3,price:1800,desc:'Изогнутый коготь с кольцом. При доставании прокручивается на пальце.'},
-  mahaon:{name:'Махаон',r:4,price:2600,desc:'Складной нож с двумя рукоятями и узором на стали. Раскрывается броском кисти.'},
+  serp:{name:'Серп',r:3,price:1800,desc:'Изогнутый клинок с зубьями и тремя окнами, накладки из кости на латунных штифтах.'},
+  kerambit:{name:'Керамбит',r:4,price:2400,desc:'Гладкий коготь, литая рукоять с выемками под пальцы и кольцо со шпорой. Крутится на пальце.'},
+  tesak:{name:'М9',r:2,price:1200,desc:'Большой штык-нож: зубья по обуху, окно у острия и кольцо под ствол. Самый тяжёлый.'},
+  sharnir:{name:'Шарнир',r:2,price:1000,desc:'Складной нож с плавником. Клинок выходит одним движением и встаёт на замок.'},
+  ostov:{name:'Остов',r:3,price:1700,desc:'Широкий клинок, чёрная рукоять с кольцом под палец и сквозными окнами. Самый лёгкий, звенит дольше всех.'},
+  mahaon:{name:'Махаон',r:4,price:2600,desc:'Две рукояти на осях и клинок в цветах закалки. При осмотре взлетает и машет рукоятями, как крыльями.'},
 };
 export const GLOVES={
   field:{name:'Полевые',r:0,price:0,desc:'Трикотаж и замша. Выдаются каждому.'},
@@ -17,7 +22,7 @@ export const GLOVES={
   rime:{name:'Наледь',r:3,price:1300,desc:'Светлая мембрана, серые вставки и стальные костяшки.'},
   watch:{name:'Часовщик',r:4,price:2200,desc:'Тёмно-зелёная кожа, латунные пластины на пальцах.'},
 };
-// Агенты: внешний вид бойца. Модели собирает tools/build-agents.mjs, зоны попадания у всех одинаковые.
+// Агенты: внешний вид бойца. Модели собирает tools/blender/agents.py, зоны попадания у всех одинаковые.
 export const AGENTS={
   nomad:{name:'NOMAD',role:'Проводник по пустыне',r:1,price:900,glove:'dunes',desc:'Водил караваны через солончаки и знает, где в полдень есть тень. Песочный платок, выгоревшая куртка, скатка за плечами.'},
   raven:{name:'RAVEN',role:'Разведчица',r:2,price:1200,glove:'field',desc:'Приходит первой и уходит незамеченной. Лёгкая куртка с капюшоном, узкая разгрузка, рация на груди.'},
@@ -32,4 +37,4 @@ export const ITEMS={};for(const[t,l]of[['knife',KNIVES],['glove',GLOVES],['agent
 // у агента свои перчатки, пока игрок не надел купленные
 export const gloveFor=(skin,glove)=>glove&&glove!=='field'?glove:AGENTS[skin]?.glove||'field';
 // вид игрока, пришедший по сети: [форма за «Разряд», форма за «Заслон», нож, перчатки]
-export function cleanLook(l){const a=Array.isArray(l)?l:[],s=v=>typeof v==='string'?(ITEMS[v]?.type==='agent'?v:0):Math.max(0,Math.min(2,v|0)),it=(v,t,d)=>typeof v==='string'&&Object.hasOwn(ITEMS,v)&&ITEMS[v].type===t?v:d;return[s(a[0]),s(a[1]),it(a[2],'knife','blade'),it(a[3],'glove','field')]}
+export function cleanLook(l){const a=Array.isArray(l)?l:[],s=v=>typeof v==='string'?(ITEMS[v]?.type==='agent'?v:0):Math.max(0,Math.min(2,v|0)),it=(v,t,d)=>typeof v==='string'&&Object.hasOwn(ITEMS,v)&&ITEMS[v].type===t?v:d;return[s(a[0]),s(a[1]),it(a[2],'knife','blade'),it(a[3],'glove','field'),cleanGuns(a[4],Object.keys(SLOT))]}
