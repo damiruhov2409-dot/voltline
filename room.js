@@ -47,6 +47,7 @@ export class Room{
     if(this.mode==='range'){p.money=RULES.maxMoney;this.spawn(p,0)}
     else if(first){this.score=[0,0];this.round=0;for(const q of this.players.values())Object.assign(q,this.kit0(),{money:800,k:0,d:0,a:0});this.startRound()}
     else if(this.phase==='buy') this.spawn(p,this.team(t).length-1);
+    else this.sync(p,true);
     for(const s of this.smokes)this.send(p,{t:'boom',k:'smoke',x:r2(s.x),y:r2(s.y-1.2),z:r2(s.z),age:r2(15-(s.until-this.now))});for(const f of this.fires)this.send(p,{t:'fire',id:f.id,sec:r2(f.until-this.now),c:[...f.cells.values()].map(c=>[c.x,r2(c.y),c.z,0])});
     this.roster();this.cast({t:'chat',sys:1,text:`${name} заходит в игру`});return p;
   }

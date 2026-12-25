@@ -7,7 +7,15 @@
 | --- | --- |
 | ![BLACKSITE](public/assets/maps/blacksite.jpg) | ![FROSTLINE](public/assets/maps/frost.jpg) |
 
-## Запуск
+## Программа для Windows
+`npm install`, затем `npm run exe` собирает один файл `dist/VOLTLINE.exe`: игра в своём окне, Node.js и браузер для неё не нужны. Первая сборка скачивает Electron (около 160 МБ). Папка с игрой должна лежать недалеко от корня диска: сборщик не понимает путей длиннее 259 знаков.
+
+- F11 или Alt+Enter переключает полный экран.
+- Игра с другом: PLAY → «Открыть игру для друзей», друг вводит показанный адрес у себя в разделе PLAY или в браузере.
+- Профиль лежит в `%APPDATA%\VOLTLINE` и не связан с профилем в браузере.
+- Файл не подписан сертификатом, поэтому на чужом компьютере Windows может показать предупреждение SmartScreen.
+
+## Запуск в браузере
 Нужен [Node.js](https://nodejs.org) 20 или новее. Дважды щёлкните `start.bat` или выполните `npm install`, затем `npm start`, и откройте http://localhost:3000
 
 ## Что внутри
@@ -31,6 +39,7 @@ WASD — движение, Shift — тихий шаг, Ctrl — присест�
 - `shared/items.js` — ножи, перчатки, агенты
 - `room.js` — раунды, экономика, боты
 - `public/js/decor*.js` — оформление карт
+- `desktop/` — окно программы, сборка `.exe`
 - `tools/` — сборка моделей, рук и текстур
 
 ## Проверки
@@ -43,6 +52,6 @@ WASD — движение, Shift — тихий шаг, Ctrl — присест�
 - Модели оружия: [Quaternius](https://quaternius.com) Ultimate Gun Pack и [Kenney](https://kenney.nl) Blaster Kit, CC0
 - Скелет и движения бойцов: Quaternius Universal Animation Library, CC0
 - Шрифт Sofia Sans Condensed, SIL Open Font License 1.1 (ставится через npm)
-- [three.js](https://threejs.org) и [ws](https://github.com/websockets/ws), MIT
+- [three.js](https://threejs.org), [ws](https://github.com/websockets/ws) и [Electron](https://www.electronjs.org), MIT
 
 Карты, текстуры, агенты, ножи, руки, звуки и интерфейс сделаны для этой игры.

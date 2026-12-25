@@ -1,9 +1,12 @@
 import * as T from 'three';
+import {VERSION} from '/shared/news.js';
 import {MAPS,siteAt} from '/shared/maps.js';import {WEAPONS,GEAR,NADES,recoilAt,spreadOf} from '/shared/weapons.js';
 import {movePlayer,raycast,dirOf,floorAt,EYE,EYE_CR} from '/shared/physics.js';
 import {buildWorld,setRenderer} from './world.js';import {preload} from './tex.js';import {useLight} from './light.js';import * as M from './models.js';import * as A from './audio.js';import * as FX from './fx.js';import * as PR from './profile.js';import * as UI from './ui.js';import {Stage} from './stage.js';import {KNIVES,gloveFor} from '/shared/items.js';import * as VM from './viewmodel.js';import * as CON from './console.js';
 const {$,esc,fmt,TEAM}=UI,RAD=Math.PI/180,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const S={sens:1,zoom:1,fov:80,vol:.6,cross:6,gap:3,cc:'#8dffb0',bob:1,q:2,...JSON.parse(localStorage.volt||'{}')};
+let full0;if(window.volt){full0=S.full=window.volt.full?'1':'0';window.volt.onFull(v=>{full0=S.full=v?'1':'0';localStorage.volt=JSON.stringify(S);for(const b of document.querySelectorAll('[data-s=full]'))b.setAttribute('aria-pressed',b.dataset.v===S.full)});
+  addEventListener('keydown',e=>{if(e.code!=='F11'&&!(e.altKey&&e.code==='Enter'))return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)window.volt.setFull(S.full!=='1')},true)}
 VM.initVM(S,()=>{localStorage.volt=JSON.stringify(S)});const anim=new VM.Anim(),vidOf=id=>id==='blade'?PR.knife():id;
 const ren=new T.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;ren.shadowMap.autoUpdate=false;ren.toneMapping=T.ACESFilmicToneMapping;ren.autoClear=false;setRenderer(ren);
 const cam=new T.PerspectiveCamera(S.fov,1,.05,700);cam.rotation.order='YXZ';const vcam=new T.PerspectiveCamera(56,1,.01,10),vs=new T.Scene();
@@ -31,14 +34,18 @@ export function radar(m,s=10){
 }
 // ---------- сеть
 let ws,open=false,wait=[],pingAt=0;
-function connect(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);ws.onopen=()=>{open=true;UI.err('');wait.splice(0).forEach(send);poll()};ws.onclose=()=>{open=false;if(G.on)toMenu();UI.status({ok:false,rooms:[]});UI.err('Нет связи с сервером, подключаюсь снова…');setTimeout(connect,1500)};ws.onmessage=e=>{const m=JSON.parse(e.data);on[m.t]?.(m)}}
+// в программе страница своя, а сервер — внутренний или у друга
+const APP=window.volt,HOME=APP?APP.host:location.host;let host=HOME,seen=false,why='';
+function server(a){const m=/^\s*(?:(https?|wss?):\/\/)?([\w.-]+)(:\d{1,5})?\/?\s*$/i.exec(a||'');if(a&&!m){UI.err('Адрес выглядит так: 192.168.1.5:3000');return}
+  host=a?(/^(https|wss)$/i.test(m[1]||'')?'wss://':'')+m[2]+(m[3]||(m[1]?'':':3000')):HOME;seen=open=false;ws.onclose=ws.onmessage=ws.onopen=null;ws.close();UI.status({ok:false,rooms:[],host:a?host:''});UI.err(a?`Подключаюсь к ${host}…`:'');connect()}
+function connect(){const w=ws=new WebSocket(host.includes('://')?host:(location.protocol==='https:'?'wss://':'ws://')+host),late=setTimeout(()=>w.readyState===0&&w.close(),6000);ws.onopen=()=>{clearTimeout(late);open=seen=true;UI.err(why);why='';wait.splice(0).forEach(send);poll()};ws.onclose=()=>{clearTimeout(late);open=false;if(G.on)toMenu();if(host!==HOME){const h=host,was=seen;server('');UI.err(why=was?`Связь с ${h} пропала`:`Не удалось подключиться к ${h}. Проверьте адрес и что друг открыл игру для друзей`);return}UI.status({ok:false,rooms:[]});UI.err('Нет связи с сервером, подключаюсь снова…');setTimeout(connect,1500)};ws.onmessage=e=>{const m=JSON.parse(e.data);on[m.t]?.(m)}}
 function send(m){if(open)ws.send(JSON.stringify(m));else if(['create','join','quick'].includes(m.t))wait=[m]}
 const poll=()=>{if(open&&!G.on){pingAt=performance.now();send({t:'list'})}};setInterval(poll,2500);
 const now=()=>performance.now()/1000,srvNow=()=>now()+(G.off??0),nameOf=id=>G.roster.find(p=>p.id===id),txt=(i,t)=>{const e=$(i);if(e.textContent!==t)e.textContent=t},note=(t,s=3)=>{txt('note',t);clearTimeout(note.h);note.h=setTimeout(()=>txt('note',''),s*1000)};
 const on={
-  list(m){UI.status({ok:true,rooms:m.rooms,on:m.on,ping:Math.max(1,Math.round(performance.now()-pingAt))})},
+  list(m){if(m.v!==VERSION)UI.err(`У друга другая версия игры: ${m.v||'старая'}, у вас ${VERSION}`);UI.status({ok:true,rooms:m.rooms,on:m.on,ping:Math.max(1,Math.round(performance.now()-pingAt))})},
   err(m){UI.err(m.text);hideLoad()},
-  joined(m){showLoad('Строю карту «'+MAPS[m.map].name+'»');setTimeout(()=>{Object.assign(G,{on:true,id:m.id,code:m.code,mode:m.mode,mapId:m.map});load(m.map);UI.closePage();$('menu').hidden=true;$('hud').hidden=false;$('feed').innerHTML=$('chat').innerHTML='';$('pcode').innerHTML=m.mode==='range'?'Тир: мишени не стреляют, деньги не кончаются':`Код комнаты <b>${m.code}</b>. По нему зайдут друзья.`;PR.startSession();lock();hideLoad();if(G.me.hp!=null)gear()},30);Object.assign(G,{snaps:[],off:null,me:{},id:m.id,mode:m.mode,roster:[]});G.pl.clear()},
+  joined(m){showLoad('Строю карту «'+MAPS[m.map].name+'»');setTimeout(()=>{Object.assign(G,{on:true,id:m.id,code:m.code,mode:m.mode,mapId:m.map});load(m.map);UI.closePage();$('menu').hidden=true;$('hud').hidden=false;$('feed').innerHTML=$('chat').innerHTML='';$('pcode').innerHTML=m.mode==='range'?'Тир: мишени не стреляют, деньги не кончаются':`Код комнаты <b>${m.code}</b>. По нему зайдут друзья.`;PR.startSession();lock();hideLoad();if(G.me.hp!=null)gear();if(G.mode==='match'&&G.me.alive===false)note('Раунд уже идёт. Вы появитесь в следующем, а пока смотрите за командой',7)},30);Object.assign(G,{snaps:[],off:null,me:{},id:m.id,mode:m.mode,roster:[]});G.pl.clear()},
   s(m){const o=m.now-now();G.off=G.off==null||Math.abs(o-G.off)>.5?o:Math.max(G.off-.0004,o);G.snaps.push(m);if(G.snaps.length>40)G.snaps.shift();G.ph=m.ph;G.left=m.left;G.act=m.act;G.canBuy=m.buy;G.b=m.b},
   spawn(m){Object.assign(P,{x:m.x,y:m.y,z:m.z,vx:0,vy:0,vz:0,yaw:m.yaw,pitch:0,ground:true,crouch:false});Object.assign(G,{shots:0,blind:0,smooth:0,relEnd:0,shake:0,fresh:true,wantBuy:G.mode==='match'})},
   me(m){G.me=m;if(m.ammo)G.ammo=m.ammo;if(G.on)gear();if(!$('buy').hidden)UI.buyDraw()},
@@ -100,7 +107,8 @@ let eyeH=EYE;const eye=()=>P.crouch?EYE_CR:EYE;
 const locked=()=>document.pointerLockElement===$('c')||G.test,panel=()=>CON.isOpen()||!$('buy').hidden||!$('pause').hidden||!$('say').hidden;
 function lock(){A.init();try{$('c').requestPointerLock()?.catch?.(()=>{})}catch{}}
 $('c').onclick=()=>{if(G.on&&!panel())lock()};
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&G.on&&$('buy').hidden&&$('say').hidden&&!CON.isOpen()&&!G.test)$('pause').hidden=false;if(document.pointerLockElement)$('pause').hidden=true;fire=alt=false});
+document.addEventListener('pointerlockerror',()=>{if(G.on&&!panel())note('Щёлкните по экрану, чтобы продолжить',5)});
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&G.on&&$('buy').hidden&&$('say').hidden&&!CON.isOpen()&&!G.test)$('pause').hidden=false;if(document.pointerLockElement){$('pause').hidden=true;if($('note').textContent.startsWith('Щёлкните'))note('')}fire=alt=false});
 addEventListener('mousemove',e=>{if(!G.on&&stage){stage.mx=e.clientX/innerWidth*2-1;stage.my=e.clientY/innerHeight*2-1}if(!locked()||panel())return;const s=.0021*S.sens*(G.scoped?.3*S.zoom:1),dx=Math.max(-300,Math.min(300,e.movementX))*s,dy=e.movementY*s;P.yaw-=dx;P.pitch=Math.max(-1.54,Math.min(1.54,P.pitch-dy));G.sw[0]+=dx;G.sw[1]+=dy});
 // вращение агента в меню: тянуть можно за любое свободное место
 let dragX=null;$('menu').addEventListener('pointerdown',e=>{if(stage&&UI.pageName()==='agents'&&(e.target===$('menu')||e.target===$('bar')))dragX=e.clientX});addEventListener('pointermove',e=>{if(dragX!=null){stage.drag(e.clientX-dragX);dragX=e.clientX}});addEventListener('pointerup',()=>dragX=null);$('menu').addEventListener('wheel',e=>{if(stage&&UI.pageName()==='agents'&&e.target===$('menu'))stage.wheel(e.deltaY)},{passive:true});
@@ -109,7 +117,7 @@ addEventListener('mouseup',e=>{if(e.button===0)fire=false;if(e.button===2)alt=fa
 addEventListener('wheel',e=>{if(!locked()||panel())return;const l=loadout();hold(l[(l.indexOf(G.held)+(e.deltaY>0?1:l.length-1))%l.length])},{passive:true});
 const loadout=()=>[G.me.primary,G.me.secondary,'blade',...NADES.filter(n=>G.me[n]>0),G.me.bomb&&'bomb'].filter(Boolean);
 addEventListener('keydown',e=>{
-  if(!G.on)return;const c=e.code;if(!$('say').hidden){if(c==='Enter'){const v=$('say').value.trim();if(v)send({t:'chat',text:v});$('say').value='';$('say').hidden=true;lock()}if(c==='Escape')$('say').hidden=true;return}
+  if(!G.on)return;const c=e.code;if(c==='Escape'&&!panel()){e.preventDefault();document.exitPointerLock?.();$('pause').hidden=false;return}/* в своём окне Esc некому обработать, кроме игры */if(!$('say').hidden){if(c==='Enter'){const v=$('say').value.trim();if(v)send({t:'chat',text:v});$('say').value='';$('say').hidden=true;lock()}if(c==='Escape')$('say').hidden=true;return}
   if(['Tab','Space','F1'].includes(c)||e.ctrlKey)e.preventDefault();if(e.repeat)return;K[c]=true;
   if(c==='Tab'){$('board').hidden=false;board()}
   if(!$('buy').hidden){if(c==='KeyB'||c==='Escape'&&!UI.buyBack())showBuy(false);else if(UI.buyKey(c))return;return}
@@ -127,7 +135,7 @@ function hud(){
 }
 function showBuy(v){if(v&&(!G.me.alive||G.canBuy===false&&G.ph!=='buy')){note('Закупка только на своей базе в начале раунда');return}if($('buy').hidden===!v)return;$('buy').hidden=!v;if(v){UI.buyOpen();if(!G.test)document.exitPointerLock?.()}else if(G.on)lock()}
 function board(){$('board').innerHTML=[0,1].map(t=>`<table class="${t?'d':'a'}"><tr><th>${TEAM[t]}, ${G.score[t]}</th><th>Убил</th><th>Помог</th><th>Погиб</th><th>Деньги</th></tr>${G.roster.filter(p=>p.t===t).sort((a,b)=>b.k-a.k).map(p=>`<tr class="${p.al?'':'x'} ${p.id===G.id?'me':''}"><td>${esc(p.n)}${p.b?' <span class="mut">бот</span>':''}</td><td>${p.k}</td><td>${p.a}</td><td>${p.d}</td><td>${t===G.me.team?'$ '+fmt(p.m):''}</td></tr>`).join('')}</table>`).join('')+`<span class="mut">Комната ${G.code}, карта «${map.name}»</span>`}
-function apply(){localStorage.volt=JSON.stringify(S);A.setVol(S.vol);document.documentElement.style.setProperty('--cc',S.cc);size();ren.shadowMap.needsUpdate=true}
+function apply(){localStorage.volt=JSON.stringify(S);if(APP&&S.full!==full0)APP.setFull((full0=S.full)==='1');A.setVol(S.vol);document.documentElement.style.setProperty('--cc',S.cc);size();ren.shadowMap.needsUpdate=true}
 $('resume').onclick=()=>{$('pause').hidden=true;lock()};$('quit').onclick=()=>{send({t:'quit'});toMenu()};
 function toMenu(){G.on=false;A.stop();PR.tryOn(null);PR.save();CON.toggle(false);UI.refreshHome();for(const i of['hud','pause','buy','board'])$(i).hidden=true;$('menu').hidden=false;document.exitPointerLock?.();$('white').style.opacity=$('fog').style.opacity=0;ren.shadowMap.needsUpdate=true;poll()}
 const showLoad=t=>{$('loadt').textContent=t;$('load').hidden=false;$('load').style.opacity=1},hideLoad=()=>{$('load').style.opacity=0;setTimeout(()=>{if($('load').style.opacity==='0')$('load').hidden=true},620)};
@@ -218,7 +226,7 @@ size();
 try{
   await Promise.all([M.loadModels(),document.fonts.load('800 20px "Sofia Sans Condensed"','АB')]);$('loadt').textContent='Готовлю материалы';await preload(['gun','fabric','stockwood','metal','concrete']);
   ICON=M.icons([...Object.keys(WEAPONS),...Object.keys(KNIVES),...NADES,'bomb']);
-  UI.init({S,apply,send,radar,icon:i=>ICON[i]||'',me:()=>G.me,who:()=>{A.init();return{name:PR.me.name,look:PR.look()}},stage:q=>{if(!stage)return;const o=typeof q==='object'&&q?q:null,a=o?o.team:q??0,v=o?o.skin:q==null&&PR.me.fav&&PR.has(PR.me.fav)?PR.me.fav:PR.skin(a),k=a+'-'+v+'-'+PR.glove();stage.look(!!o);if(stage.k!==k){stage.k=k;stage.dress(a,v,a?'linza':'granit',PR.glove())}if(o)stage.act(o.pose);else stage.act('idle')}});
+  UI.init({S,apply,send,server,radar,icon:i=>ICON[i]||'',me:()=>G.me,who:()=>{A.init();return{name:PR.me.name,look:PR.look()}},stage:q=>{if(!stage)return;const o=typeof q==='object'&&q?q:null,a=o?o.team:q??0,v=o?o.skin:q==null&&PR.me.fav&&PR.has(PR.me.fav)?PR.me.fav:PR.skin(a),k=a+'-'+v+'-'+PR.glove();stage.look(!!o);if(stage.k!==k){stage.k=k;stage.dress(a,v,a?'linza':'granit',PR.glove())}if(o)stage.act(o.pose);else stage.act('idle')}});
   UI.settings($('sets'));apply();$('loadt').textContent='Готовлю сцену';const mm=MAPS.blacksite||MAPS.caravan;stage=new Stage(mm,mm.stage||[31,33,-Math.PI/2]);stage.k='0-0';stage.dress(0,PR.me.fav&&PR.has(PR.me.fav)?PR.me.fav:PR.skin(0),'granit',PR.glove());
   $('menu').hidden=false;hideLoad();
 }catch(e){console.error(e);$('loadt').textContent='Не удалось загрузить игру: '+e.message}
