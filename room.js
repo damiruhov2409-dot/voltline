@@ -1,6 +1,6 @@
 import {MAPS,siteAt} from './shared/maps.js';
 import {WEAPONS,GEAR,NADES,recoilAt,spreadOf} from './shared/weapons.js';
-import {movePlayer,raycast,sees,floorAt,dirOf,stepNade,heightOf,idx,EYE,EYE_CR,STEP} from './shared/physics.js';
+import {movePlayer,raycast,sees,floorAt,dirOf,stepNade,heightOf,idx,EYE,EYE_CR,STEP,BODY} from './shared/physics.js';
 import {findPath} from './shared/nav.js';import {cleanLook,KNIVES,AGENTS} from './shared/items.js';import {FINISH,SK,packLook} from './shared/skins.js';import {SLOT} from './shared/slots.js';
 
 export const TICK=30;
@@ -106,6 +106,7 @@ export class Room{
   }
   walkDummy(p,dt){
     const v=p.mv,h=this.humans.find(q=>q.alive);if(h)p.yaw=Math.atan2(p.x-h.x,p.z-h.z);if(!v)return;if(v.hold>0){v.hold-=dt;return}
+    if(h&&Math.hypot(h.x-p.x,h.z-p.z)<BODY+.12&&((h.x-p.x)*v.dx+(h.z-p.z)*v.dz)*v.dir>0){v.dir*=-1;v.hold=.2;return}
     const left=v.dir>0?v.b-v.s:v.s-v.a,sp=v.sp*Math.min(1,.25+left/.7);v.s+=v.dir*Math.min(left,sp*dt);p.x=v.x+v.dx*v.s;p.z=v.z+v.dz*v.s;if(left<=sp*dt+.01){v.dir*=-1;v.hold=Math.random()<.4?rnd(.15,.7):0;v.sp=rnd(2,4.4)}
   }
   endRound(win,why){
@@ -151,9 +152,9 @@ export class Room{
         if(!num(m.yaw)||!num(m.pitch))return;p.yaw=m.yaw;p.pitch=Math.max(-1.56,Math.min(1.56,m.pitch));p.use=!!m.use;
         if(!p.alive||![m.x,m.y,m.z].every(num))return;
         const frozen=this.phase==='buy',d=Math.hypot(m.x-p.x,m.z-p.z),fl=floorAt(this.map,m.x,m.z,.3);
-        const bad=frozen?d>.6:(d>p.budget||fl>m.y+.15||m.y>Math.max(p.y,fl)+1.5);
+        const bad=frozen?d>.6:(d>p.budget||fl>m.y+.15||m.y>Math.max(p.y,fl)+1.5||this.inside(p,m));
         if(bad){if(this.now-(p.fixAt||-9)>.25){p.fixAt=this.now;this.send(p,{t:'fix',x:p.x,y:p.y,z:p.z})}return}
-        p.budget-=d;p.moved=d;p.x=m.x;p.y=Math.max(m.y,fl);p.z=m.z;p.crouch=!!m.cr;p.sp=num(m.sp)?m.sp:0;break}
+        if(m.y>fl+.08)p.airAt=this.now;p.budget-=d;p.moved=d;if(d>.01)p.goAt=this.now;p.x=m.x;p.y=Math.max(m.y,fl);p.z=m.z;p.crouch=!!m.cr;p.sp=num(m.sp)?m.sp:0;break}
       case 'held':if(m.w==='blade'||m.w===p.primary||m.w===p.secondary||NADES.includes(m.w)&&p[m.w]>0||m.w==='bomb'&&this.bomb?.carrier===p.id){p.held=m.w;p.reloadAt=0;p.insp=0}break;
       case 'insp':if(p.alive&&!p.reloadAt&&!(this.now<p.insp))p.insp=this.now+3.4;break;
       case 'reload':this.reload(p);break;
@@ -248,11 +249,20 @@ export class Room{
     const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l2=dx*dx+dy*dy+dz*dz||1;
     return this.smokes.some(s=>{const k=Math.max(0,Math.min(1,((s.x-a[0])*dx+(s.y-a[1])*dy+(s.z-a[2])*dz)/l2));return Math.hypot(a[0]+dx*k-s.x,a[1]+dy*k-s.y,a[2]+dz*k-s.z)<3});
   }
+  // шаг вглубь чужого тела. Противник виден с задержкой, поэтому лёгкое касание — не нарушение, его разводит movePlayer
+  inside(p,m){
+    const ht=heightOf({crouch:m.cr});for(const q of this.players.values()){if(q===p||!q.alive||m.y>=q.y+heightOf(q)-STEP||m.y+ht<=q.y)continue;const d=Math.hypot(m.x-q.x,m.z-q.z);if(d<BODY*.45&&d<Math.hypot(p.x-q.x,p.z-q.z)-.001)return true}
+    return false;
+  }
+  // кто мешает пройти боту: живому товарищу он уступает дорогу; застряв, протискивается мимо другого бота, а мимо живого — только если тот давно не двигается
+  bodies(p){
+    const l=[],soft=p.ai.soft>this.now;for(const q of this.players.values())if(q!==p&&q.alive&&!(soft&&q.team===p.team&&(q.bot||this.now-(q.goAt||0)>5))&&Math.abs(q.x-p.x)<2&&Math.abs(q.z-p.z)<2)l.push(q.bot||q.team!==p.team||p.use?q:{x:q.x,y:q.y,z:q.z,crouch:q.crouch,r:BODY+.16});return l;
+  }
   // --- тик
   tick(dt){
     this.now+=dt;const m=this.map;
     for(const p of this.players.values()){
-      p.budget=Math.min(2.2,p.budget+7.2*dt);
+      p.budget=Math.min(2.2,p.budget+(this.now-(p.airAt??-9)<.3?9.8:7.2)*dt);
       if(p.alive){if(p.reloadAt&&this.now>=p.reloadAt)this.finishReload(p);if(p.bot)this.mode==='range'?this.walkDummy(p,dt):this.think(p,dt);p.hist.push({t:this.now,x:p.x,y:p.y,z:p.z,crouch:p.crouch});if(p.hist.length>15)p.hist.shift()}
       else if(this.mode==='range'&&this.now>(p.back||0)){if(!p.bot)p.money=RULES.maxMoney;this.spawn(p,0);if(p.bot)this.placeDummy(p)}
     }
@@ -317,7 +327,7 @@ export class Room{
     return go(p.x,p.z,goal.x,goal.z)||null;
   }
   think(p,dt){
-    const D=DIFF[this.diff],m=this.map;p.ai??={seen:null,since:0,look:0,scan:0,path:null,goal:null,strafe:1,stuck:0,burst:0,err:[0,0],jit:rnd(.1,.9)};const a=p.ai;
+    const D=DIFF[this.diff],m=this.map;p.ai??={seen:null,since:0,soft:0,jam:0,look:0,scan:0,path:null,goal:null,strafe:1,stuck:0,burst:0,err:[0,0],jit:rnd(.1,.9)};const a=p.ai;
     const inp={x:0,z:0,jump:false,crouch:false};p.use=false;
     if(this.phase==='buy')return;
     const eye=[p.x,p.y+(p.crouch?EYE_CR:EYE),p.z],blind=p.blind>this.now;
@@ -326,7 +336,7 @@ export class Room{
       if(!blind)for(const q of this.players.values()){
         if(!q.alive||q.team===p.team)continue;const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);if(d>70||d>=bd)continue;
         const ang=Math.abs(wrap(Math.atan2(-dx,-dz)-p.yaw));if(ang>1&&d>4&&a.seen!==q)continue;
-        const t=[q.x,q.y+(q.crouch?.9:1.35),q.z];if(sees(m,eye,t)&&!this.fogged(eye,t)){best=q;bd=d}
+        const t=[q.x,q.y+(q.crouch?.9:1.35),q.z];if(sees(m,eye,t)&&(d<1.3||!this.fogged(eye,t))){best=q;bd=d}
       }
       if(best){if(a.seen!==best){a.since=this.now;a.err=[gauss()*D.err*1.6,gauss()*D.err]}a.seen=best;a.last={x:best.x,z:best.z,t:this.now}}else a.seen=null;
     }
@@ -388,7 +398,12 @@ export class Room{
     if(hot){let bx=0,bz=0,bd=99;for(let dz=-4;dz<=4;dz++)for(let dx=-4;dx<=4;dx++){const j=idx(m,(p.x|0)+dx,(p.z|0)+dz),d=Math.hypot(dx,dz);if(d<bd&&j>=0&&m.t[j]!==1&&Math.abs(m.h[j]-p.y)<1&&!hot.cells.has(j)){bd=d;bx=dx;bz=dz}}if(bd<99){const l=Math.hypot(bx,bz)||1,s=Math.sin(p.yaw),c=Math.cos(p.yaw);inp.x=bx/l*c-bz/l*s;inp.z=bx/l*s+bz/l*c;inp.crouch=false;p.use=false}}
     else if(a.path&&this.fires.length&&!a.seen){const n=a.path[Math.min(a.path.length-1,a.pi+1)];if(n&&this.burning(n[0],p.y,n[1])){inp.x=0;inp.z=0;a.stuck=0}}
     if(blind){inp.x=0;inp.z=0}
-    movePlayer(m,p,inp,dt,(w.speed||5.5)*.95);
+    // встречного обходят справа; если двое упёрлись друг в друга в узком месте, через секунду один протиснется
+    const near=this.bodies(p),wish=Math.hypot(inp.x,inp.z);
+    if(wish>.1){const s=Math.sin(p.yaw),c=Math.cos(p.yaw),wx=(inp.x*c+inp.z*s)/wish,wz=(-inp.x*s+inp.z*c)/wish;let jam=false;
+      for(const q of near){const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz)||1,f=(dx*wx+dz*wz)/d;if(d<1.25&&f>.35&&Math.abs(q.y-p.y)<1.5){const g=(1.25-d)*1.7*f,rx=-wz,rz=wx;inp.x+=(rx*c-rz*s)*g;inp.z+=(rx*s+rz*c)*g;if(d<(q.r||BODY)+.12)jam=true}}
+      if(jam&&Math.hypot(p.vx,p.vz)<1.5){if((a.jam+=dt)>1){a.jam=0;a.soft=this.now+.7}}else a.jam=Math.max(0,a.jam-dt)}
+    movePlayer(m,p,inp,dt,(w.speed||5.5)*.95,near);
   }
 }
 const wrap=a=>{a=(a+Math.PI)%(Math.PI*2);return a<0?a+Math.PI:a-Math.PI};

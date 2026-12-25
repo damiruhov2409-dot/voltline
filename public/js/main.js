@@ -190,7 +190,7 @@ function play(t,dt){
   if(G.relEnd){const c=M.reloadClip(G.held,G.relE),u=t-G.relStart;while(c&&G.relS<c.snd.length&&u>=c.snd[G.relS][0])A.fx(c.snd[G.relS++][1],G.held);if(t>=G.relEnd){const a=G.ammo[G.held];G.relEnd=0;if(a&&w){const n=Math.min(w.mag-a[0],a[1]);a[0]+=n;if(G.mode!=='range')a[1]-=n}hud()}}
   if(m.alive){
     const frozen=G.ph==='buy',inp=act&&!frozen?{x:(K.KeyD?1:0)-(K.KeyA?1:0),z:(K.KeyS?1:0)-(K.KeyW?1:0),jump:K.Space,crouch:K.ControlLeft||K.KeyC,walk:K.ShiftLeft}:{crouch:act&&(K.ControlLeft||K.KeyC)};
-    if(G.act>0)inp.x=inp.z=0;acc=Math.min(acc+dt,.1);const mx=(w?.speed||5.6)*(G.scoped?.5:1),y0=P.y;while(acc>=1/120){movePlayer(map,P,inp,1/120,mx);acc-=1/120;if(P.land>3){G.land=Math.min(.18,P.land*.016);A.step(map,P,true,'land')}}
+    if(G.act>0)inp.x=inp.z=0;acc=Math.min(acc+dt,.1);const mx=(w?.speed||5.6)*(G.scoped?.5:1),y0=P.y,near=frozen?null:[...G.pl.values()].filter(o=>o.alive&&o.id!==G.id&&Math.abs(o.x-P.x)<2.5&&Math.abs(o.z-P.z)<2.5);while(acc>=1/120){movePlayer(map,P,inp,1/120,mx,near);acc-=1/120;if(P.land>3){G.land=Math.min(.18,P.land*.016);A.step(map,P,true,'land')}}
     if(P.ground&&Math.abs(P.y-y0)>.05&&Math.abs(P.y-y0)<.7)G.smooth+=y0-P.y;G.smooth*=Math.exp(-dt*14);
     const sp=Math.hypot(P.vx,P.vz);if(P.ground){G.step+=sp*dt;if(G.step>2.2){G.step=0;if(sp>3.4&&!P.crouch&&!K.ShiftLeft)A.step(map,P,true)}}
     if(act){
