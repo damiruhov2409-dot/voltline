@@ -5,7 +5,7 @@ const cp=(a,b)=>fs.cpSync(a,path.join(app,b),{recursive:true}),{version,dependen
 if(!fs.existsSync(path.join(nm,'three')))throw Error('Сначала выполните npm install в папке игры');
 const deep=path.join(here,'node_modules/app-builder-lib/templates/nsis/include/StdUtils.nsh');if(!dir&&process.platform==='win32'&&deep.length>=259)throw Error('Путь к папке слишком длинный для сборщика. Перенесите игру ближе к корню диска, например в C:\\Games\\voltline');
 fs.rmSync(app,{recursive:true,force:true});fs.mkdirSync(app);
-for(const f of['server.js','files.js','keep.js','room.js','bots.js','shared','public'])cp(path.join(root,f),f);
+for(const f of['server.js','files.js','keep.js','room.js','bots.js','ranked','shared','public'])cp(path.join(root,f),f);
 for(const f of['main.mjs','host.mjs','preload.cjs','discord.mjs'])cp(path.join(here,f),f);
 cp(path.join(nm,'ws'),'node_modules/ws');
 for(const f of['three.module.js','three.core.js'])cp(path.join(nm,'three/build',f),'lib/three/'+f);

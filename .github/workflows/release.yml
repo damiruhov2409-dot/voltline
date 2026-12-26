@@ -23,7 +23,7 @@ jobs:
           npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
         shell: bash
       - name: Проверка карт и матчей
-        run: node maps-check.js && node test.js
+        run: node maps-check.js && node test.js && node ranked-test.js
         shell: bash
       - name: Сборка
         run: npm --prefix desktop run build

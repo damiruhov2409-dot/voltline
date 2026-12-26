@@ -18,7 +18,7 @@ const botSkin=()=>Math.random()<.7?pick(Object.keys(AGENTS)):Math.random()*3|0;
 // у ботов часть оружия раскрашена, иногда с наклейками
 const botGuns=()=>{const r={};for(const id in SLOT)if(Math.random()<.4)r[id]=packLook(pick(Object.keys(FINISH)),[0,1,2,3].map(()=>Math.random()<.35?pick(SK):null));if(Math.random()<.6)r.knife=pick(Object.keys(KFIN));return r};
 export class Room{
-  constructor({code,map,mode='match',size=5,diff='normal',open=true}){
+  constructor({code,map,mode='match',size=5,diff='normal',open=true,rules}){this.R={...RULES,...rules};
     this.code=code;this.map=MAPS[map]||MAPS.shipyard;this.mode=mode==='range'?'range':'match';
     this.size=Math.max(1,Math.min(5,size|0||5));this.diff=DIFF[diff]?diff:'normal';this.open=!!open;this.pros=this.diff==='pro'&&this.mode==='match';
     this.players=new Map();this.nades=[];this.smokes=[];this.fires=[];this.items=[];this.bomb=null;this.now=0;this.score=[0,0];this.round=0;this.loss=[0,0];
@@ -47,7 +47,7 @@ export class Room{
     if(this.mode==='match'&&c[t]>=this.size) return null;
     const first=this.humans.length===0, p=this.make(name,t,ws);p.look=cleanLook(look); this.fillBots();
     this.send(p,{t:'joined',id:p.id,map:this.map.id,code:this.code,mode:this.mode,open:this.open});
-    if(this.mode==='range'){p.money=RULES.maxMoney;this.spawn(p,0);this.dummies()}
+    if(this.mode==='range'){p.money=this.R.maxMoney;this.spawn(p,0);this.dummies()}
     else if(first){this.score=[0,0];this.round=0;for(const q of this.players.values())Object.assign(q,this.kit0(),{money:800,k:0,d:0,a:0});this.startRound()}
     else if(this.phase==='buy') this.spawn(p,this.team(t).length-1);
     else this.sync(p,true);
@@ -56,7 +56,7 @@ export class Room{
   }
   leave(p){this.remove(p);this.fillBots();this.roster();this.cast({t:'chat',sys:1,text:`${p.name} выходит`})}
   remove(p){if(p.alive&&this.bomb?.carrier===p.id)this.dropBomb(p);this.players.delete(p.id)}
-  roster(){this.cast({t:'roster',score:this.score,round:this.round,win:RULES.win,pl:[...this.players.values()].map(p=>({id:p.id,n:p.name,t:p.team,b:p.bot,k:p.k,d:p.d,a:p.a,m:p.money,al:p.alive,v:p.look[p.team],kn:p.look[2],gl:p.look[3],gs:p.px&&p.primary?{...p.look[4],[p.primary]:p.px}:p.look[4]}))})}
+  roster(){this.cast({t:'roster',score:this.score,round:this.round,win:this.R.win,pl:[...this.players.values()].map(p=>({id:p.id,n:p.name,t:p.team,b:p.bot,k:p.k,d:p.d,a:p.a,m:p.money,al:p.alive,v:p.look[p.team],kn:p.look[2],gl:p.look[3],gs:p.px&&p.primary?{...p.look[4],[p.primary]:p.px}:p.look[4]}))})}
   // раскраска основного оружия: у подобранного она прежнего владельца (px), у купленного — своя
   gunLook(p){return p.px||p.look[4]?.[p.primary]||'std'}
   setPhase(ph,sec){this.phase=ph;this.until=this.now+sec}
@@ -75,14 +75,14 @@ export class Room{
     if(ammo) m.ammo=p.ammo; this.send(p,m);
   }
   startRound(){
-    if(this.mode==='match'&&this.round===RULES.half){
+    if(this.mode==='match'&&this.round===this.R.half){
       for(const p of this.players.values()){p.team=1-p.team;Object.assign(p,this.kit0(),{money:800})}
       this.score.reverse();this.loss=[0,0];this.cast({t:'note',text:'Смена сторон'});
     }
     this.round++;this.nades=[];this.smokes=[];this.fires=[];this.items=[];this.bomb=null;
-    this.setPhase(this.mode==='range'?'live':'buy',this.mode==='range'?1e9:RULES.buy);
+    this.setPhase(this.mode==='range'?'live':'buy',this.mode==='range'?1e9:this.R.buy);
     this.plan=pick(this.map.sites).n;
-    for(const t of [0,1]) this.team(t).forEach((p,i)=>{if(!p.alive)Object.assign(p,this.kit0());if(this.mode==='range')p.money=RULES.maxMoney;this.spawn(p,i);if(p.bot)this.botBuy(p)});
+    for(const t of [0,1]) this.team(t).forEach((p,i)=>{if(!p.alive)Object.assign(p,this.kit0());if(this.mode==='range')p.money=this.R.maxMoney;this.spawn(p,i);if(p.bot)this.botBuy(p)});
     if(this.mode==='match'){const a=this.team(0);if(a.length){const c=pick(a);this.bomb={state:'held',carrier:c.id,x:c.x,y:c.y,z:c.z}}}
     if(this.mode==='range') for(const p of this.team(1)) this.placeDummy(p);
     for(const p of this.humans)this.sync(p,true);
@@ -114,13 +114,13 @@ export class Room{
     if(this.phase!=='live')return;
     this.score[win]++;this.loss[win]=0;this.loss[1-win]=Math.min(4,this.loss[1-win]+1);
     for(const p of this.players.values())this.pay(p,p.team===win?3000:1300+this.loss[p.team]*450);
-    const over=this.score[win]>=RULES.win;this.setPhase(over?'end':'post',over?12:RULES.post);
+    const over=this.score[win]>=this.R.win;this.setPhase(over?'end':'post',over?12:this.R.post);
     this.cast({t:'win',team:win,why,over,score:this.score});this.roster();
   }
-  pay(p,n){p.money=Math.max(0,Math.min(RULES.maxMoney,p.money+n));this.sync(p)}
+  pay(p,n){p.money=Math.max(0,Math.min(this.R.maxMoney,p.money+n));this.sync(p)}
   canBuy(p){
     if(!p.alive)return false;if(this.mode==='range')return true;
-    const [x,z,w,d]=this.map.spawns[p.team];return (this.phase==='buy'||this.phase==='live'&&this.until-this.now>RULES.live-15)&&p.x>x-3&&p.x<x+w+3&&p.z>z-3&&p.z<z+d+3;
+    const [x,z,w,d]=this.map.spawns[p.team];return (this.phase==='buy'||this.phase==='live'&&this.until-this.now>this.R.live-15)&&p.x>x-3&&p.x<x+w+3&&p.z>z-3&&p.z<z+d+3;
   }
   buy(p,id){
     if(!this.canBuy(p))return; const w=Object.hasOwn(WEAPONS,id)&&WEAPONS[id],g=Object.hasOwn(GEAR,id)&&GEAR[id],it=w||g;if(!it||id==='blade'||p.money<it.price)return;
@@ -136,10 +136,10 @@ export class Room{
     if(!this.canBuy(p)||!Object.hasOwn(p.bought,id))return;const w=WEAPONS[id],it=w||GEAR[id];
     if(w){const s=w.slot===1?'primary':'secondary',a=p.ammo[id];if(p[s]!==id||!a||a[0]<w.mag)return;p[s]=s==='primary'?null:'chizh';if(s==='primary')p.px=null;if(s==='secondary')p.ammo.chizh=[WEAPONS.chizh.mag,WEAPONS.chizh.res];if(p.held===id)p.held=p.primary||p.secondary}
     else if(id==='armor'){if(p.armor<100)return;p.armor=0}else if(id==='helmet'||id==='kit')p[id]=false;else{if(p[id]<=0)return;p[id]--}
-    if(--p.bought[id]<=0)delete p.bought[id];p.money=Math.min(RULES.maxMoney,p.money+it.price);this.sync(p,true);this.send(p,{t:'sold',id});
+    if(--p.bought[id]<=0)delete p.bought[id];p.money=Math.min(this.R.maxMoney,p.money+it.price);this.sync(p,true);this.send(p,{t:'sold',id});
   }
   botBuy(p){
-    if(this.mode==='range')return;if(p.pro)return proBuy(this,p);if(this.round===1||this.round===RULES.half+1){if(Math.random()<.5)this.buy(p,pick(['strizh','faza','armor']));return}
+    if(this.mode==='range')return;if(p.pro)return proBuy(this,p);if(this.round===1||this.round===this.R.half+1){if(Math.random()<.5)this.buy(p,pick(['strizh','faza','armor']));return}
     if(!p.primary){const can=['granit','linza','klin','linza','igla','val','strekot','shmel','osa','molot','lis'].filter(i=>WEAPONS[i].price<=p.money-(p.money>3500?900:0));const best=p.money>3600?can.slice(0,6):can;if(best.length)this.buy(p,pick(best))}
     if(p.armor<50)this.buy(p,'armor');if(!p.helmet)this.buy(p,'helmet'); if(p.team===1)this.buy(p,'kit'); for(const g of ['smoke','flash','he','fire'])if(Math.random()<(g==='fire'?.3:.5))this.buy(p,g);
   }
@@ -265,7 +265,7 @@ export class Room{
     for(const p of this.players.values()){
       p.budget=Math.min(2.2,p.budget+(this.now-(p.airAt??-9)<.3?9.8:7.2)*dt);
       if(p.alive){if(p.reloadAt&&this.now>=p.reloadAt)this.finishReload(p);if(p.bot)this.mode==='range'?this.walkDummy(p,dt):this.think(p,dt);p.hist.push({t:this.now,x:p.x,y:p.y,z:p.z,crouch:p.crouch});if(p.hist.length>15)p.hist.shift()}
-      else if(this.mode==='range'&&this.now>(p.back||0)){if(!p.bot)p.money=RULES.maxMoney;this.spawn(p,0);if(p.bot)this.placeDummy(p)}
+      else if(this.mode==='range'&&this.now>(p.back||0)){if(!p.bot)p.money=this.R.maxMoney;this.spawn(p,0);if(p.bot)this.placeDummy(p)}
     }
     for(const g of [...this.nades]){const vy=g.vy;stepNade(m,g,dt);if(g.k==='fire'&&g.vy>vy+2&&g.y-floorAt(m,g.x,g.z,.3)<.35)g.at=0;if(this.now>=g.at){this.nades.splice(this.nades.indexOf(g),1);this.boom(g)}}
     this.smokes=this.smokes.filter(s=>s.until>this.now);this.burn(dt);
@@ -288,10 +288,10 @@ export class Room{
       }
       if(!kind){p.act=0;p.actPos=null;continue}
       p.actPos??=[p.x,p.z];if(Math.hypot(p.x-p.actPos[0],p.z-p.actPos[1])>.5){p.act=0;p.actPos=null;continue}
-      const need=kind==='plant'?RULES.plant:p.kit?RULES.defuseKit:RULES.defuse;if(!p.act)this.cast({t:'act',id:p.id,k:kind});
+      const need=kind==='plant'?this.R.plant:p.kit?this.R.defuseKit:this.R.defuse;if(!p.act)this.cast({t:'act',id:p.id,k:kind});
       p.act+=dt/need;p.actKind=kind;
       if(p.act>=1){p.act=0;p.actPos=null;
-        if(kind==='plant'){const s=siteAt(this.map,p.x,p.z);this.bomb={state:'set',x:p.x,y:p.y,z:p.z,site:s.n,boomAt:this.now+RULES.fuse};if(p.held==='bomb')p.held=p.primary||p.secondary;this.pay(p,300);this.cast({t:'planted',site:s.n});for(const q of this.players.values())if(q.ai){q.ai.goal=null;q.ai.path=null}}
+        if(kind==='plant'){const s=siteAt(this.map,p.x,p.z);this.bomb={state:'set',x:p.x,y:p.y,z:p.z,site:s.n,boomAt:this.now+this.R.fuse};if(p.held==='bomb')p.held=p.primary||p.secondary;this.pay(p,300);this.cast({t:'planted',site:s.n});for(const q of this.players.values())if(q.ai){q.ai.goal=null;q.ai.path=null}}
         else{this.pay(p,300);b.state='safe';this.endRound(1,'Перегрузчик отключён')}
         return}
     }
@@ -303,7 +303,7 @@ export class Room{
   }
   rules(){
     const over=this.now>=this.until;
-    if(this.phase==='buy'){if(over){this.setPhase('live',RULES.live);this.cast({t:'go'})}}
+    if(this.phase==='buy'){if(over){this.setPhase('live',this.R.live);this.cast({t:'go'})}}
     else if(this.phase==='live'){
       const a=this.team(0).some(p=>p.alive),d=this.team(1).some(p=>p.alive),set=this.bomb?.state==='set';
       if(!d)this.endRound(0,'Заслон выбит');else if(!a&&!set)this.endRound(1,'Разряд выбит');else if(over&&!set)this.endRound(1,'Время вышло');
@@ -397,7 +397,7 @@ export class Room{
       else {if(Math.random()<dt*.6)a.look=p.yaw+rnd(-1.3,1.3);if(!p.use)turn(a.look||p.yaw,0,2);inp.crouch=p.use}
       if(a.alert&&this.now-a.alert.t<1.2)turn(Math.atan2(p.x-a.alert.x,p.z-a.alert.z),0,D.turn*1.5);
       if(mag&&mag[0]<w.mag*(X&&a.last&&this.now-a.last.t<3?.15:.4))this.reload(p);
-      const dash=X&&this.phase==='live'&&a.path&&a.path.length-a.pi>14&&!(a.last&&this.now-a.last.t<6)&&RULES.live-(this.until-this.now)<9;if(dash&&!p.reloadAt)p.held='blade';else if(X&&p.held==='blade'&&!p.primary)p.held=p.secondary;
+      const dash=X&&this.phase==='live'&&a.path&&a.path.length-a.pi>14&&!(a.last&&this.now-a.last.t<6)&&this.R.live-(this.until-this.now)<9;if(dash&&!p.reloadAt)p.held='blade';else if(X&&p.held==='blade'&&!p.primary)p.held=p.secondary;
       if(!dash&&p.held!==p.primary&&p.primary&&(p.ammo[p.primary][0]+p.ammo[p.primary][1])>0&&!p.reloadAt)p.held=p.primary;
       if(X){if(!p.use&&!dash)proNade(this,p,goal)}else if(goal&&near(goal.x,goal.z,20)&&Math.random()<dt*.12){const k=NADES.filter(k=>p[k]>0).sort(()=>Math.random()-.5)[0];if(k){const pi=p.pitch;p.pitch=.35;this.throwNade(p,k,rnd(.6,.9));p.pitch=pi}}
     }

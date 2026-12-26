@@ -1,6 +1,6 @@
 // Настройки и профиль игрока на диске: один файл для браузера на этом компьютере и для VOLTLINE.exe.
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
-const dir=process.env.VOLT_KEEP||path.join(process.env.APPDATA||path.join(os.homedir(),'.config'),'VOLTLINE'),file=path.join(dir,'player.json'),KEYS=['volt','voltProfile'];
+export const dir=process.env.VOLT_KEEP||path.join(process.env.APPDATA||path.join(os.homedir(),'.config'),'VOLTLINE'),file=path.join(dir,'player.json'),KEYS=['volt','voltProfile'];
 const ok=q=>q&&typeof q==='object'&&Number.isFinite(q.t)&&q.d&&typeof q.d==='object'&&!Array.isArray(q.d);
 export function read(){try{const j=JSON.parse(fs.readFileSync(file,'utf8'));return Object.fromEntries(KEYS.filter(k=>ok(j[k])).map(k=>[k,j[k]]))}catch{return{}}}
 // записывается только то, что новее; через временный файл, чтобы сбой питания не оставил половину

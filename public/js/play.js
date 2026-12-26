@@ -1,11 +1,12 @@
 // Экран PLAY: вкладки режимов, карты, подбор матча, свои комнаты и игра по сети.
-import {MAPS} from '/shared/maps.js';import * as PR from './profile.js';import * as A from './audio.js';
+import {MAPS} from '/shared/maps.js';import * as PR from './profile.js';import * as A from './audio.js';import * as RK from './ranked.js';
 const $=i=>document.getElementById(i),TEAM=['Разряд','Заслон'],esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const I=p=>`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">${p}</svg>`;
 // maps: список карт режима; нет списка — подходят все
 export const MODES={
   competitive:{name:'COMPETITIVE',fmt:'5 VS 5',size:5,note:'до 7 побед, смена сторон после шестого раунда',desc:'Две команды по пять бойцов. Нападение несёт перегрузчик к узлу A или B, защита держит узлы.',icon:I('<path d="M5 11l12 13L5 37M43 11 31 24l12 13"/><path d="m24 17 6 7-6 7-6-7z" fill="currentColor"/>')},
   wingman:{name:'WINGMAN',fmt:'2 VS 2',size:2,note:'до 7 побед, смена сторон после шестого раунда',desc:'Короткие стычки двое на двое. Правила те же, но прикрыть может только напарник.',icon:I('<path d="M12 7h10v8l-3 3h-4l-3-3zM4 41V30l6-6h14l6 6v11"/><path d="M30 7h6v8l-3 3h-1M36 24h2l6 6v11"/><path d="m17 29 4 4.500-4 4.500-4-4.500z" fill="currentColor" stroke="none"/>')},
+  ranked:{name:'RANKED',fmt:'ELO · 1–10',size:5,rank:true,note:'',desc:'Рейтинговые матчи без ботов. Соперников подбирает Elo, карты по очереди убирают капитаны.',icon:I('<path d="M24 5l17 7v13c0 9-7 15-17 18C14 40 7 34 7 25V12z"/><path d="m15 28 9-8 9 8-9-3.500z" fill="currentColor"/><path d="m15 20 9-8 9 8"/>')},
   training:{name:'TRAINING',fmt:'SOLO',size:5,range:true,note:'без счёта, любое оружие бесплатно',desc:'Вы один на карте. Мишени стоят и движутся, видно каждое попадание и точность очереди.',icon:I('<circle cx="24" cy="19" r="14"/><circle cx="24" cy="19" r="6.500"/><circle cx="24" cy="19" r="1.500" fill="currentColor"/><path d="M24 34v8M14 43h20"/>')},
 };
 const KEYS=Object.keys(MODES),CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.200" aria-hidden="true"><path d="m4.500 12.500 5 5L19.500 7"/></svg>';
@@ -17,7 +18,7 @@ export const pickMap=()=>{const l=mapsOf(mode());return l.includes(PR.me.map)?PR
 const opt=()=>PR.me.opt??={size:5,diff:'normal',side:'',open:1},side=()=>opt().side===''?null:+opt().side;
 // ---------- действия
 export function start(){
-  if(find)return cancel();const k=mode(),M=MODES[k],o=opt();err('');A.play('equip');
+  if(find)return cancel();if(MODES[mode()].rank)return;const k=mode(),M=MODES[k],o=opt();err('');A.play('equip');
   if(M.range)return X.send({t:'create',...X.who(),map:pickMap(),mode:'range',size:5,diff:o.diff,open:false,team:null});
   find={at:performance.now(),mode:k,map:pickMap(),n:1,need:M.size*2,left:null,msg:{t:'find',...X.who(),size:M.size,map:pickMap(),diff:o.diff,team:side()}};if(!st.ok)find.lost=true;else X.send(find.msg);
   clearInterval(tick);tick=setInterval(paint,250);dock();
@@ -35,7 +36,7 @@ function paint(){
   t.querySelector('b').textContent=clock(s);t.querySelector('span').textContent=find.lost?'Жду связь с сервером':`Ищем игроков: ${find.n} из ${find.need}`;t.querySelector('small').textContent=find.lost||find.left==null?'':find.left>0?`Через ${find.left} с свободные места займут боты`:'Матч найден';
 }
 function dock(){
-  if(!el?.isConnected){paint();return}const k=mode(),M=MODES[k],m=MAPS[pickMap()],i=KEYS.indexOf(k),on=!!find;
+  if(!el?.isConnected){paint();return}const k=mode(),M=MODES[k],m=MAPS[pickMap()],i=KEYS.indexOf(k),on=!!find;el.classList.toggle('rk',!!M.rank);{const z=$('rkp');z.hidden=!M.rank;if(M.rank){RK.show(z);$('rmz').hidden=true}}
   el.style.setProperty('--m',i);el.classList.toggle('finding',on);for(const b of el.querySelectorAll('[data-mode]')){const s=b.dataset.mode===k;b.setAttribute('aria-selected',s);b.tabIndex=s?0:-1;b.disabled=on&&!s}
   for(const b of el.querySelectorAll('[data-m]')){b.setAttribute('aria-selected',b.dataset.m===m.id);b.hidden=!mapsOf(k).includes(b.dataset.m);b.disabled=on&&b.dataset.m!==m.id}
   swap($('mdesc'),M.desc);swap($('dmode'),`${M.icon}<div><small>Режим</small><b>${M.name}</b></div>`);swap($('dfmt'),`<small>Формат</small><b>${M.fmt}</b><span>${M.note}</span>`);swap($('dmap'),`<img src="/assets/maps/${m.id}.jpg" alt=""><div><small>Карта</small><b>${esc(m.name)}</b></div>`);
@@ -55,6 +56,7 @@ export function play(root){
   el.innerHTML=`<div class="mds" role="tablist" aria-label="Режим">${KEYS.map(k=>`<button role="tab" data-mode="${k}">${MODES[k].icon}<span><b>${MODES[k].name}</b><small>${MODES[k].fmt}</small></span></button>`).join('')}<i class="ul" aria-hidden="true"><i></i><svg viewBox="0 0 46 22" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linejoin="bevel"><path d="M0 18h9l8-16 9 18 6-10h14"/></svg><i></i></i></div>
   <div class="sbr"><p id="mdesc"></p><div class="pgr"><button data-pg="-1" aria-label="Предыдущие карты">‹</button><span id="cnt"></span><button data-pg="1" aria-label="Следующие карты">›</button></div><button data-a="rooms" aria-expanded="false">Комнаты и друзья<em id="rn" hidden></em></button><button class="x" data-close aria-label="Закрыть">✕</button></div>
   <div class="mp" role="listbox" aria-label="Карта"><div class="trk">${Object.values(MAPS).map(m=>`<button class="mc" role="option" data-m="${m.id}"><img src="/assets/maps/${m.id}.jpg" alt=""><canvas data-pl="${m.id}" width="300" height="240" aria-hidden="true"></canvas><i class="tk">${CHK}</i><span><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></span></button>`).join('')}</div></div>
+  <div id="rkp" class="rkp" hidden></div>
   <aside id="rmz" class="rmz" aria-label="Комнаты и друзья" hidden><header><h3>Комнаты и друзья</h3><button class="x" data-a="rooms" aria-label="Свернуть">✕</button></header>
    <section><h4>Для любого матча</h4>${sg('side','Сторона',[['','Любая'],[0,TEAM[0]],[1,TEAM[1]]])}</section>
    <section><h4>Своя комната на выбранной карте</h4>${sg('size','Размер',[[5,'5×5'],[3,'3×3'],[2,'2×2'],[1,'1×1']])}${sg('open','Доступ',[[1,'Открытый'],['','По коду']])}<button class="wd" data-a="own">Создать комнату</button></section>
