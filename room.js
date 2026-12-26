@@ -2,7 +2,7 @@ import {MAPS,siteAt} from './shared/maps.js';
 import {WEAPONS,GEAR,NADES,recoilAt,spreadOf} from './shared/weapons.js';
 import {movePlayer,raycast,sees,floorAt,dirOf,stepNade,heightOf,idx,EYE,EYE_CR,STEP,BODY} from './shared/physics.js';
 import {findPath} from './shared/nav.js';import {cleanLook,KNIVES,AGENTS} from './shared/items.js';import {FINISH,KFIN,SK,packLook} from './shared/skins.js';import {SLOT} from './shared/slots.js';
-import {proOf,lineup,proBuy,proSense,proAcquire,proFight,proWatch,proSpot,proNade,proThrow,proDodge} from './bots.js';
+import {proOf,lineup,proBuy,proSense,proAcquire,proFight,proWatch,proSpot,proNade,proThrow,proDodge,proLead,proTeam} from './bots.js';
 
 export const TICK=30;
 const RULES={buy:10,live:105,post:5,fuse:40,plant:3,defuse:7,defuseKit:3.5,win:7,half:6,maxMoney:12000};
@@ -261,7 +261,7 @@ export class Room{
   }
   // --- тик
   tick(dt){
-    this.now+=dt;const m=this.map;
+    this.now+=dt;const m=this.map;if(this.pros)proTeam(this);
     for(const p of this.players.values()){
       p.budget=Math.min(2.2,p.budget+(this.now-(p.airAt??-9)<.3?9.8:7.2)*dt);
       if(p.alive){if(p.reloadAt&&this.now>=p.reloadAt)this.finishReload(p);if(p.bot)this.mode==='range'?this.walkDummy(p,dt):this.think(p,dt);p.hist.push({t:this.now,x:p.x,y:p.y,z:p.z,crouch:p.crouch});if(p.hist.length>15)p.hist.shift()}
@@ -333,7 +333,7 @@ export class Room{
     if(this.phase==='buy')return;
     const eye=[p.x,p.y+(p.crouch?EYE_CR:EYE),p.z],blind=p.blind>this.now;
     if((a.scan-=dt)<=0){
-      a.scan=.12;let best=null,bd=1e9;
+      a.scan=X?.05:.12;let best=null,bd=1e9;
       if(!blind)for(const q of this.players.values()){
         if(!q.alive||q.team===p.team)continue;const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);if(d>(X?90:70)||d>=bd)continue;
         const ang=Math.abs(wrap(Math.atan2(-dx,-dz)-p.yaw));if(ang>(X?1.15:1)&&d>4&&a.seen!==q)continue;
@@ -371,15 +371,17 @@ export class Room{
       const spot=s=>{const v=X&&proSpot(this,s);if(v)return v;for(let k=0;k<30;k++){const x=rnd(s.x,s.x+s.w)|0,z=rnd(s.z,s.z+s.d)|0;if(m.t[z*m.W+x]===0)return{x:x+.5,z:z+.5}}return{x:s.x+.5,z:s.z+.5}};
       const site=n=>m.sites.find(s=>s.n===n);
       if(b?.state==='set'){
-        if(p.team===1){const lead=this.team(1).filter(q=>q.alive&&q.bot).sort((u,v)=>Math.hypot(u.x-b.x,u.z-b.z)-Math.hypot(v.x-b.x,v.z-b.z))[0];
+        if(p.team===1&&X&&a.order){}else if(p.team===1){const lead=this.team(1).filter(q=>q.alive&&q.bot&&!q.ai?.order).sort((u,v)=>Math.hypot(u.x-b.x,u.z-b.z)-Math.hypot(v.x-b.x,v.z-b.z))[0];
           if(near(b.x,b.z,1.4)&&lead===p){p.use=true;a.path=null;goal=a.goal={x:p.x,z:p.z,k:'def'}}else if(goal?.k!=='def'||goal.x!==b.x)goal=a.goal={x:b.x,z:b.z,k:'def'},a.path=null}
-        else if(goal?.k!=='guard'){goal=a.goal={...spot(site(b.site)),k:'guard'};a.path=null}
+        else if(goal?.k!=='guard'&&!(X&&a.order?.k==='guard')){goal=a.goal={...spot(site(b.site)),k:'guard'};a.path=null}
       } else if(p.team===0&&b?.state==='down'&&(goal?.k!=='fetch'||goal.x!==b.x)){goal=a.goal={x:b.x,z:b.z,k:'fetch'};a.path=null}
-      else if(b?.carrier===p.id&&(goal?.k!=='plant')){goal=a.goal={...spot(site(this.plan)),k:'plant'};a.path=null}
+      else if(b?.carrier===p.id&&goal?.k!=='plant'&&!(X&&a.order?.k==='wait')){goal=a.goal={...spot(site(this.plan)),k:'plant'};a.path=null}
+      // приказ команды важнее своих дел: сбор у входа, прикрытие, переход на другой узел
+      if(X&&a.order&&a.on!==a.order.n&&goal?.k!=='fetch'&&!(goal?.k==='plant'&&a.order.k!=='wait')){const o=a.order;a.on=o.n;goal=a.goal={x:o.x,z:o.z,k:o.k};a.path=null;a.replan=0;a.hold=o.hold;a.watch=0}
       if(b?.carrier===p.id&&goal?.k==='plant'&&siteAt(m,p.x,p.z)&&near(goal.x,goal.z,1.2)){p.use=true;a.path=null;a.hold=0}
-      else if(a.last&&this.now-a.last.t<4&&goal?.k!=='def'&&goal?.k!=='plant'&&goal?.k!=='hunt'&&!(X&&(p.hp<30||w.scope&&X.push<.5))&&Math.random()<(X?.05*X.push:.02)){goal=a.goal={x:a.last.x,z:a.last.z,k:'hunt'};a.path=null}
+      else if(a.last&&this.now-a.last.t<4&&goal?.k!=='def'&&goal?.k!=='plant'&&goal?.k!=='hunt'&&!(X&&(p.hp<30||w.scope&&X.push<.5||(goal?.k==='wait'||p.team===1&&X.push<.8)&&Math.hypot(a.last.x-p.x,a.last.z-p.z)>13))&&Math.random()<(X?.05*X.push:.02)){goal=a.goal={x:a.last.x,z:a.last.z,k:'hunt'};a.path=null}
       if(!goal||(near(goal.x,goal.z,1.2)&&(a.hold=(a.hold||0)-dt)<=0&&!p.use&&goal.k!=='def')){
-        const s=p.team===0?site(this.plan):m.sites[(p.id+(Math.random()<.25?1:0))%2];const fwd=p.team===1&&m.via&&Math.random()<.3&&m.via[s.n][Math.random()*m.via[s.n].length|0];goal=a.goal={...(fwd?{x:fwd[0]+.5,z:fwd[1]+.5}:spot(s)),k:'go'};a.path=null;a.hold=X?rnd(...X.hold)*(p.team===1?1.5:1):p.team===1?rnd(6,16):rnd(3,7);a.watch=0;
+        const s=p.team===0?site(this.plan):m.sites[X&&a.side!=null?a.side:(p.id+(Math.random()<.25?1:0))%2];const fwd=p.team===1&&m.via&&Math.random()<.3&&m.via[s.n][Math.random()*m.via[s.n].length|0];goal=a.goal={...(fwd?{x:fwd[0]+.5,z:fwd[1]+.5}:spot(s)),k:'go'};a.path=null;a.hold=X?rnd(...X.hold)*(p.team===1?1.5:1):p.team===1?rnd(6,16):rnd(3,7);a.watch=0;
       }
       if(goal&&!a.path&&!p.use&&!near(goal.x,goal.z,1.0)&&this.now>=(a.replan||0)){a.path=this.route(p,goal);a.pi=0;a.replan=this.now+.6;if(!a.path){a.goal=null}}
       if(a.path){
@@ -388,7 +390,7 @@ export class Room{
         else{
           const dx=n[0]-p.x,dz=n[1]-p.z,l=Math.hypot(dx,dz)||1,s=Math.sin(p.yaw),c=Math.cos(p.yaw),ux=dx/l,uz=dz/l;inp.x=ux*c-uz*s;inp.z=ux*s+uz*c;
           const f=a.path[Math.min(a.path.length-1,a.pi+7)];
-          const L=X&&a.last&&this.now-a.last.t<4&&Math.hypot(a.last.x-p.x,a.last.z-p.z)>1.5?a.last:null;if(L)turn(Math.atan2(p.x-L.x,p.z-L.z),0,D.turn*.7);else if(!(a.alert&&this.now-a.alert.t<1.2))turn(Math.atan2(p.x-f[0],p.z-f[1]),0,X?9:D.turn);if(X?.role==='lurk'&&(L||near(goal.x,goal.z,16)))inp.walk=true;
+          const L=X&&a.last&&this.now-a.last.t<4&&Math.hypot(a.last.x-p.x,a.last.z-p.z)>1.5?a.last:null;if(L)turn(Math.atan2(p.x-L.x,p.z-L.z),0,D.turn*.7);else if(!(a.alert&&this.now-a.alert.t<1.2)){const u=X&&proLead(this,p);if(u)turn(u[0],u[1],13);else turn(Math.atan2(p.x-f[0],p.z-f[1]),0,X?11:D.turn)}if(X?.role==='lurk'&&(L||near(goal.x,goal.z,16)))inp.walk=true;
           if(Math.hypot(p.vx,p.vz)<.6){if((a.stuck+=dt)>.8){a.stuck=0;a.path=null;a.replan=0;inp.x=a.strafe*=-1}}else a.stuck=0;
         }
       } else if(X&&!p.use){if(this.now>(a.watch||0))proWatch(this,p);const L=a.last&&this.now-a.last.t<5?a.last:null;turn(L?Math.atan2(p.x-L.x,p.z-L.z):a.look+.10*Math.sin(this.now*.9+p.id),0,8)}
