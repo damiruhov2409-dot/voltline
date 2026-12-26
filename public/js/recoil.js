@@ -7,7 +7,7 @@
 import {recoilAt,recoilN} from '/shared/weapons.js';
 
 // Пружина считается точной формулой, поэтому ведёт себя одинаково и при 60, и при 240 кадрах.
-class Spring{
+export class Spring{
   constructor(){this.x=0;this.v=0}
   // толчок, после которого пружина дойдёт ровно до peak
   kick(peak,w,z=1){this.v+=peak*w*(z>=.999?Math.E:Math.exp(z*Math.acos(z)/Math.sqrt(1-z*z)))}
@@ -60,8 +60,6 @@ export class Recoil{
     this.gz.kick(bk*soft*(1-.2*hold),gw,gz);this.gx.kick(gu*R*one,gw,gz);this.gy.kick(gs*R*walk*-dir,gw,gz);this.gr.kick(gr*R*walk*-dir,gw,gz);
     this.bz.kick(f.body[0]*soft*(1-.5*hold),f.body[2],1);this.by.kick(-f.body[1]*soft,f.body[2],1);this.since=0;return aim;
   }
-  // взмах ножом чуть ведёт кадр, прицел стоит на месте
-  slash(s,heavy){this.pr.kick(.26*s,14,.62);this.gr.kick(.022*s,14,.62);this.gy.kick(.004*s,14,.65);if(heavy){this.pu.kick(-.2,14.5,.7);this.gx.kick(-.036,14.5,.7)}}
   // игрок ведёт мышь против отдачи: запоминаем, сколько он уже вернул сам (градусы вверх и вправо)
   mouse(up,side){const c=[this.cu.x,this.cs.x],d=[up,side];for(const i of[0,1])this.pull[i]=cl(this.pull[i]-d[i],Math.min(0,c[i]),Math.max(0,c[i]))}
   // Шаг кадра. Возвращает поправку взгляда в градусах: на неё камера не опускается, потому что игрок уже опустил её мышью.

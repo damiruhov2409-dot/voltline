@@ -2,7 +2,7 @@ import {MAPS,siteAt} from './shared/maps.js';
 import {WEAPONS,GEAR,NADES,recoilAt,spreadOf} from './shared/weapons.js';
 import {movePlayer,raycast,sees,floorAt,dirOf,stepNade,heightOf,idx,EYE,EYE_CR,STEP,BODY} from './shared/physics.js';
 import {findPath} from './shared/nav.js';import {cleanLook,KNIVES,AGENTS} from './shared/items.js';import {FINISH,KFIN,SK,packLook} from './shared/skins.js';import {SLOT} from './shared/slots.js';
-import {proOf,lineup,proBuy,proSense,proAcquire,proFight,proWatch,proSpot,proNade,proThrow,proDodge,proLead,proTeam} from './bots.js';
+import {proOf,lineup,proBuy,proSense,proAcquire,proFight,proWatch,proSpot,proNade,proThrow,proDodge,proLead,proTeam,spot,corner} from './bots.js';
 
 export const TICK=30;
 const RULES={buy:10,live:105,post:5,fuse:40,plant:3,defuse:7,defuseKit:3.5,win:7,half:6,maxMoney:12000};
@@ -150,7 +150,7 @@ export class Room{
     const num=v=>typeof v==='number'&&Number.isFinite(v);
     switch(m.t){
       case 'mv':{
-        if(!num(m.yaw)||!num(m.pitch))return;p.yaw=m.yaw;p.pitch=Math.max(-1.56,Math.min(1.56,m.pitch));p.use=!!m.use;
+        if(!num(m.yaw)||!num(m.pitch))return;p.yaw=m.yaw;p.pitch=Math.max(-1.56,Math.min(1.56,m.pitch));p.use=!!m.use;p.sc=!!m.sc;
         if(!p.alive||![m.x,m.y,m.z].every(num))return;
         const frozen=this.phase==='buy',d=Math.hypot(m.x-p.x,m.z-p.z),fl=floorAt(this.map,m.x,m.z,.3);
         const bad=frozen?d>.6:(d>p.budget||fl>m.y+.15||m.y>Math.max(p.y,fl)+1.5||this.inside(p,m));
@@ -203,12 +203,12 @@ export class Room{
   hurt(q,v,by,w,head,quiet){
     if(!q.alive)return;v=Math.min(q.hp,v);q.hp-=v;
     if(by&&by!==q){by.team!==q.team&&q.dmgBy.set(by.id,(q.dmgBy.get(by.id)||0)+v);this.send(by,{t:'hit',q:q.id,v:Math.round(v),head,kill:q.hp<=0.5,x:r2(q.x),y:r2(q.y+heightOf(q)),z:r2(q.z)});}
-    if(by)this.send(q,quiet?{t:'ouch',v,hot:1}:{t:'ouch',x:by.x,z:by.z,v});if(q.ai&&by&&!quiet)q.ai.alert={x:by.x,z:by.z,t:this.now};
+    if(by)this.send(q,quiet?{t:'ouch',v,hot:1}:{t:'ouch',x:by.x,z:by.z,v});if(q.ai&&by&&!quiet){const e=Math.hypot(by.x-q.x,by.z-q.z)*.12;q.ai.alert={x:by.x+rnd(-e,e),z:by.z+rnd(-e,e),t:this.now}}
     if(q.hp<=.5)this.kill(q,by,w,head);this.sync(q);
   }
   kill(q,by,w,head){
     q.hp=0;q.alive=false;q.d++;let as=null;
-    if(by&&by.team!==q.team){by.k++;for(const z of this.players.values())if(z.pro&&z.alive&&z.team===q.team&&z.ai&&!z.ai.seen&&Math.hypot(z.x-q.x,z.z-q.z)<22)z.ai.last={x:by.x,z:by.z,t:this.now};this.pay(by,(WEAPONS[w]||{reward:300}).reward);for(const [id,v] of q.dmgBy)if(id!==by.id&&v>=40&&this.players.has(id)){as=this.players.get(id);as.a++}}
+    if(by&&by.team!==q.team){by.k++;for(const z of this.players.values())if(z.pro&&z.alive&&z.team===q.team&&z.ai&&!z.ai.seen&&Math.hypot(z.x-q.x,z.z-q.z)<22)z.ai.last={x:by.x+rnd(-2,2),z:by.z+rnd(-2,2),t:this.now};this.pay(by,(WEAPONS[w]||{reward:300}).reward);for(const [id,v] of q.dmgBy)if(id!==by.id&&v>=40&&this.players.has(id)){as=this.players.get(id);as.a++}}
     if(this.mode==='match'){this.dropGun(q);if(this.bomb?.carrier===q.id)this.dropBomb(q)}else q.back=this.now+1.5;
     this.cast({t:'kill',by:by?.id,q:q.id,as:as?.id,w,head});this.roster();
   }
@@ -313,7 +313,7 @@ export class Room{
   snap(){
     if(!this.humans.length)return;const b=this.bomb;
     const base={t:'s',now:this.now,ph:this.phase,left:r2(b?.state==='set'?b.boomAt-this.now:this.until-this.now),
-      pl:[...this.players.values()].map(p=>[p.id,r2(p.x),r2(p.y),r2(p.z),r2(p.yaw),r2(p.pitch),(p.alive?1:0)|(p.crouch?2:0)|(p.act>0?4:0)|(p.reloadAt?8:0)|(this.now<p.insp?16:0),p.held,p.team]),
+      pl:[...this.players.values()].map(p=>[p.id,r2(p.x),r2(p.y),r2(p.z),+p.yaw.toFixed(4),+p.pitch.toFixed(4),(p.alive?1:0)|(p.crouch?2:0)|(p.act>0?4:0)|(p.reloadAt?8:0)|(this.now<p.insp?16:0)|((p.bot?p.ai?.seen&&WEAPONS[p.held]?.scope:p.sc)?32:0),p.held,p.team]),
       g:this.nades.map(g=>[g.id,g.k,r2(g.x),r2(g.y),r2(g.z)]),it:this.items.map(i=>i.sk==='std'?[i.id,i.w,r2(i.x),r2(i.y),r2(i.z)]:[i.id,i.w,r2(i.x),r2(i.y),r2(i.z),i.sk]),b:b&&{s:b.state,x:r2(b.x),y:r2(b.y),z:r2(b.z),c:b.carrier,site:b.site,at:b.boomAt}};
     for(const p of this.humans)this.send(p,{...base,act:r2(p.act),buy:this.canBuy(p)});
   }
@@ -337,7 +337,7 @@ export class Room{
       if(!blind)for(const q of this.players.values()){
         if(!q.alive||q.team===p.team)continue;const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);if(d>(X?90:70)||d>=bd)continue;
         const ang=Math.abs(wrap(Math.atan2(-dx,-dz)-p.yaw));if(ang>(X?1.15:1)&&d>4&&a.seen!==q)continue;
-        let t=[q.x,q.y+(q.crouch?.9:1.35),q.z];if((sees(m,eye,t)||X&&sees(m,eye,t=[q.x,q.y+heightOf(q)-.12,q.z]))&&(d<1.3||!this.fogged(eye,t))){best=q;bd=d}
+        if(spot(this,p,q)){best=q;bd=d}
       }
       if(best){if(a.seen!==best)if(X)proAcquire(this,p,best);else{a.since=this.now;a.err=[gauss()*D.err*1.6,gauss()*D.err]}a.seen=best;a.last={x:best.x,z:best.z,t:this.now}}else a.seen=null;if(X)proSense(this,p);
     }
@@ -356,7 +356,7 @@ export class Room{
       const gap=60/w.rpm;
       if(this.now-a.since>D.react&&!p.reloadAt){
         const off=Math.abs(wrap(Math.atan2(-dx,-dz)-p.yaw));
-        if(off<.12+.4/d&&this.now>=(a.next||0)){
+        if(off<.12+.4/d&&this.now>=(a.next||0)&&spot(this,p,q)){
           if(this.now-p.lastFire>.35)a.burst=0;const lim=d>28?3:d>14?6:12;
           if(a.burst>=lim){a.next=this.now+rnd(.25,.5);a.burst=0}
           else{const dirs=[];const k=recoilAt(w,a.burst*.75),sp=spreadOf(w,{speed:Math.hypot(p.vx,p.vz),ground:p.ground,crouch:p.crouch,scoped:true})+D.err*.45;
@@ -390,10 +390,10 @@ export class Room{
         else{
           const dx=n[0]-p.x,dz=n[1]-p.z,l=Math.hypot(dx,dz)||1,s=Math.sin(p.yaw),c=Math.cos(p.yaw),ux=dx/l,uz=dz/l;inp.x=ux*c-uz*s;inp.z=ux*s+uz*c;
           const f=a.path[Math.min(a.path.length-1,a.pi+7)];
-          const L=X&&a.last&&this.now-a.last.t<4&&Math.hypot(a.last.x-p.x,a.last.z-p.z)>1.5?a.last:null;if(L)turn(Math.atan2(p.x-L.x,p.z-L.z),0,D.turn*.7);else if(!(a.alert&&this.now-a.alert.t<1.2)){const u=X&&proLead(this,p);if(u)turn(u[0],u[1],13);else turn(Math.atan2(p.x-f[0],p.z-f[1]),0,X?11:D.turn)}if(X?.role==='lurk'&&(L||near(goal.x,goal.z,16)))inp.walk=true;
+          const L=X&&a.last&&this.now-a.last.t<4&&Math.hypot(a.last.x-p.x,a.last.z-p.z)>1.5?a.last:null;if(L){const c=corner(this,p,L);turn(c.yaw,c.pitch,D.turn*.7)}else if(!(a.alert&&this.now-a.alert.t<1.2)){const u=X&&proLead(this,p);if(u)turn(u[0],u[1],13);else turn(Math.atan2(p.x-f[0],p.z-f[1]),0,X?11:D.turn)}if(X?.role==='lurk'&&(L||near(goal.x,goal.z,16)))inp.walk=true;
           if(Math.hypot(p.vx,p.vz)<.6){if((a.stuck+=dt)>.8){a.stuck=0;a.path=null;a.replan=0;inp.x=a.strafe*=-1}}else a.stuck=0;
         }
-      } else if(X&&!p.use){if(this.now>(a.watch||0))proWatch(this,p);const L=a.last&&this.now-a.last.t<5?a.last:null;turn(L?Math.atan2(p.x-L.x,p.z-L.z):a.look+.10*Math.sin(this.now*.9+p.id),0,8)}
+      } else if(X&&!p.use){if(this.now>(a.watch||0))proWatch(this,p);const L=a.last&&this.now-a.last.t<5?a.last:null,c=L&&corner(this,p,L);turn(c?c.yaw:a.look+.10*Math.sin(this.now*.9+p.id),c?c.pitch:0,8)}
       else {if(Math.random()<dt*.6)a.look=p.yaw+rnd(-1.3,1.3);if(!p.use)turn(a.look||p.yaw,0,2);inp.crouch=p.use}
       if(a.alert&&this.now-a.alert.t<1.2)turn(Math.atan2(p.x-a.alert.x,p.z-a.alert.z),0,D.turn*1.5);
       if(mag&&mag[0]<w.mag*(X&&a.last&&this.now-a.last.t<3?.15:.4))this.reload(p);

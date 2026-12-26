@@ -31,6 +31,7 @@ cmd('viewmodel_preset',{args:'<имя> [вид] | save <имя> | delete <имя
   }});
 cmd('viewmodel_reset',{args:'[вид]',desc:'Вернуть обычное положение: всё или один вид',complete:()=>CL,run(a){const c=a[0]?.toLowerCase();if(c&&!VM.CLASS[c])return[`Нет вида «${c}». Есть: ${CL.join(', ')}`,'bad'];if(c&&!VM.own(c))return[`У «${VM.CLASS[c]}» нет своего слоя`,''];VM.reset(c);hooks.changed?.();return[c?`Слой «${VM.CLASS[c]}» убран`:'Положение рук и оружия сброшено, свои наборы сохранены','ok']}});
 cmd('help',{args:'[команда]',desc:'Список команд',complete:names,run(a){const c=a[0]&&R.get(a[0].toLowerCase());if(a[0]&&!c)return[`Нет команды «${a[0]}»`,'bad'];return(c?[c]:[...R.values()]).map(q=>[`${q.name} ${q.args} — ${q.desc}${q.value()?`. Сейчас: ${q.value()}`:''}`,''])}});
+cmd('knifelab',{desc:'Проверка анимаций ножей: осмотр, повтор, замедление, оси, запись',run(){toggle(false);document.exitPointerLock?.();import('./knifelab.js').then(m=>m.open())}});
 cmd('clear',{desc:'Очистить вывод',run(){$('conlog').textContent=''}});
 // ---------- окно
 function hints(){

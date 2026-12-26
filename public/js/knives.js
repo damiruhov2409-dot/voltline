@@ -1,5 +1,5 @@
 // Собственные модели ножей. Клинок смотрит вдоль +X, верх +Y, начало координат у гарды; размеры в метрах.
-import * as T from 'three';import {toCreasedNormals,mergeGeometries} from '/addons/utils/BufferGeometryUtils.js';import {pbr} from './tex.js';
+import * as T from 'three';import {toCreasedNormals,mergeGeometries} from '/addons/utils/BufferGeometryUtils.js';import {pbr} from './tex.js';import {steel} from './viewmats.js';
 const V2=(x,y)=>new T.Vector2(x,y),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),cl=x=>x<0?0:x>1?1:x,mix=(a,b,k)=>a+(b-a)*k,sm=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
 export const KM={};
 // красное покрытие клинка: свой рисунок из угловатых граней разной густоты и тонкая шлифовка
@@ -25,6 +25,8 @@ export function knifeMats(){
   const s=(c,m,r)=>new T.MeshStandardMaterial({color:c,metalness:m,roughness:r});
   Object.assign(KM,{KSteel:metal('wash','#858b92',.54),KDark:metal('coat','#5a5e65',.6,.32),KForge:metal('coat','#54575c',.62,.7),KEdge:s('#eef1f3',1,.2),KMark:marks(),KDamask:pbr('damask','#d5d8dd',{roughness:.7}),KG10:pbr('g10','#26282b',{metalness:0}),KTeal:pbr('g10','#2f5f5b',{metalness:0}),KWood:pbr('stockwood','#5a2f1b',{metalness:0,roughness:.62}),KCord:pbr('fabric','#3d3a33',{metalness:0}),KBrass:metal('wash','#86662f',.5,.4),KPin:s('#8fa6bd',1,.25),KFrame:metal('satin','#848a91',.5,.4),KHole:s('#0a0b0c',0,.9),
     KBlack:pbr('g10','#2a2b2f',{roughness:.52,metalness:.72}),KAmber:metal('satin','#d8851c',.42,.35),KTanG:s('#75664f',0,.82),KNight:s('#1d1f23',.35,.5),KTemper:metal('satin','#ffffff',.42,.4,{vertexColors:true}),KPoly:pbr('g10','#2b2f2c',{metalness:0,roughness:.95}),KOlive:pbr('g10','#4a5038',{metalness:0,roughness:.95}),KBlue:pbr('steel','#46759c',{roughness:.5}),KGrind:metal('satin','#bcc1c6',.42,.5),KRed:s('#c4454a',.85,.28),KCrimson:crimson('#d2c6c6',.36,.66,'#b8343a'),KCrimsonB:crimson('#ffffff',.22,.40,'#e8636a'),KBone:bone(),KMold:pbr('g10','#25272b',{metalness:0,roughness:.9}),KWall:new T.MeshStandardMaterial({color:'#9aa0a6',metalness:1,roughness:.35,side:T.DoubleSide}),KInk:new T.MeshStandardMaterial({color:'#1c1210',metalness:.6,roughness:.5,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})});
+  // клинок отражает ярче всего, покрытия и фурнитура — сдержаннее
+  for(const[n,k,g]of[['KSteel',1.45,1],['KGrind',1.5,1.1],['KEdge',1.6,1.2],['KTemper',1.4,1],['KDamask',1.35,.9],['KBlue',1.35,.9],['KCrimson',1.35,.9],['KCrimsonB',1.45,1],['KDark',1.25,.55],['KForge',1.25,.6],['KFrame',1.3,.7],['KPin',1.3,.8],['KBrass',1.3,.7],['KAmber',1.3,.8],['KBlack',1.15,.4]])steel(KM[n],k,g);
 }
 function boxUV(g,s){const p=g.attributes.position,n=g.attributes.normal,u=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){const a=Math.abs(n.getX(i)),b=Math.abs(n.getY(i)),c=Math.abs(n.getZ(i)),x=p.getX(i),y=p.getY(i),z=p.getZ(i);u[i*2]=(a>b&&a>c?z:x)/s;u[i*2+1]=(b>a&&b>c?z:y)/s}g.setAttribute('uv',new T.BufferAttribute(u,2));return g}
 const mesh=(g,m,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{const o=new T.Mesh(g,KM[m]);o.userData.m=m;o.castShadow=true;o.position.set(x,y,z);o.rotation.set(rx,ry,rz);return o};
@@ -132,9 +134,10 @@ export const KNIFE={
     const L=.104,sy=byX([[-.004,.0150],[.012,.0158],[.034,.0156]],[[.034,.0156],[.054,.0124],[.078,.0066],[.094,.0008],[L,-.0046]]),ey=byX([[-.004,-.0176],[.004,-.0184],[.040,-.0192],[.064,-.0176],[.084,-.0134],[.097,-.0084],[L,-.0048]]),tone=(x,y)=>{const k=cl((x-.012+(y+.004)*.9)/.062);return C2('#454d57','#6d93a1',sm(0,.45,k)).lerp(CC.set('#dfe9ec'),sm(.4,1,k))};
     addBlade(o,blade(s=>{const x=mix(-.004,L,s);return[x,sy(x)]},s=>{const x=mix(-.004,L,s);return[x,ey(x)]},.0024,'heavy',{n:110,tone,ric:[.004,.011]}),'KTemper');
     for(const z of[-1,1])bolt(o,.0125,.0070,z*.0026,.0040,.0018,'KBlack');mark(o,0,.0330,.0050,.0024,.0034);
-    const out=[[-.0040,.0132],[-.0120,.0172],[-.0230,.0178],[-.0360,.0150],[-.0520,.0122],[-.0700,.0106],[-.0880,.0082],[-.0985,.0062],[-.1010,.0078],[-.1048,.0068],[-.1105,.0010],[-.1130,-.0070],[-.1095,-.0142],[-.1010,-.0166],[-.0900,-.0152],[-.0760,-.0128],[-.0620,-.0112],[-.0500,-.0120],[-.0420,-.0156],[-.0320,-.0206],[-.0200,-.0222],[-.0080,-.0202],[-.0005,-.0150],[.0016,-.0060],[.0010,.0050]];
-    const H=[[-.0225,-.0010,.0130],[-.0535,.0004,.0060],[-.0715,-.0010,.0046],[-.0865,-.0030,.0034]],hs=g=>H.map(([x,y,r])=>circle(x,y,r+g)),mid=out.map(([x,y])=>[mix(x,-.055,.014),mix(y,-.001,.06)]);
-    for(const z of[-1,1]){o.add(plate(out,.0026,.0010,'KMold',z*.0044,hs(0),true,.024));for(const[x,y]of[[-.0415,.0070],[-.0960,.0000]])bolt(o,x,y,z*.0066,.0021,.0007,'KDark')}
+    const out=[[-.0040,.0132],[-.0120,.0180],[-.0230,.0180],[-.0360,.0134],[-.0520,.0122],[-.0700,.0106],[-.0880,.0082],[-.0985,.0062],[-.1010,.0078],[-.1048,.0068],[-.1105,.0010],[-.1130,-.0070],[-.1095,-.0142],[-.1010,-.0166],[-.0900,-.0152],[-.0760,-.0128],[-.0620,-.0112],[-.0500,-.0120],[-.0420,-.0162],[-.0320,-.0212],[-.0200,-.0226],[-.0080,-.0190],[-.0005,-.0130],[.0016,-.0060],[.0010,.0050]];
+    const H=[[-.0228,-.0025,.0168],[-.0535,.0004,.0060],[-.0715,-.0010,.0046],[-.0865,-.0030,.0034]],hs=(g,k=0)=>H.slice(k).map(([x,y,r])=>circle(x,y,r+g)),back=[[-.0436,.0128],...out.filter(q=>q[0]<-.045),[-.0436,-.0156]],mid=out.map(([x,y])=>[mix(x,-.055,.014),mix(y,-.001,.06)]);
+    o.add(plate(out,.0042,.0009,'KMold',0,hs(0),true,.024)); // кольцо тонкое, накладки начинаются за ним
+    for(const z of[-1,1]){o.add(plate(back,.0026,.0010,'KMold',z*.0044,hs(0,1),true,.024));for(const[x,y]of[[-.0465,.0088],[-.0960,.0000]])bolt(o,x,y,z*.0066,.0021,.0007,'KDark')}
     o.add(plate(mid,.0036,.0002,'KFrame',0,hs(-.0003),true));
   },
   sharnir(o){ // шарнир: складной нож с плавником. Клинок уходит в рукоять лезвием вперёд; bl — клинок

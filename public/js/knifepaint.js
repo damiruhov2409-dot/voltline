@@ -1,6 +1,6 @@
 // Раскраски ножей: рисунок считается по месту на клинке, поэтому подходит к любому ножу и не тянется. Рельеф шлифовки остаётся от заводского металла.
 // Режущая кромка всегда голая сталь; цветные вставки рукояти (анодированный металл) перекрашиваются в тон клинка.
-import * as T from 'three';import {NOISE} from './tex.js';import {KFIN} from '/shared/skins.js';import {KM,cutWin} from './knives.js';
+import {steel} from './viewmats.js';import * as T from 'three';import {NOISE} from './tex.js';import {KFIN} from '/shared/skins.js';import {KM,cutWin} from './knives.js';
 const KEYS=Object.keys(KFIN),ACC=new Set(['KAmber','KRed']),MATS={};
 const FRAG=NOISE+`
 uniform float kP;uniform float kB;uniform highp mat3 normalMatrix;varying vec3 vOP;varying vec3 vVP;varying vec3 vNN;float pRo,pMe;vec3 pEm;
@@ -41,7 +41,7 @@ function make(src,fin,bl){
 #ifdef USE_ROUGHNESSMAP
 roughnessFactor*=.75+.32*texture2D(roughnessMap,vRoughnessMapUv).g;
 #endif`).replace('#include <metalnessmap_fragment>','float metalnessFactor=pMe;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=pEm;')};
-  m.customProgramCacheKey=()=>'knife';return m}
+  m.customProgramCacheKey=()=>'knife';return steel(m,1.25,.7)}
 function accent(src,fin){const m=src.clone();m.color.set(KFIN[fin].acc);m.metalness=.9;return m}
 export function knifePaint(o,fin){
   if(!fin||fin==='std'||!Object.hasOwn(KFIN,fin))return;o.traverse(q=>{const{m,bl,win}=q.userData;if(!m||!q.isMesh)return;if(bl)q.material=MATS[fin+m+bl+(win?'w':'')]??=win?cutWin(make(KM[m],fin,bl),win):make(KM[m],fin,bl);else if(ACC.has(m))q.material=MATS[fin+m]??=accent(KM[m],fin)})}

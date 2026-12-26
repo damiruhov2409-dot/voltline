@@ -1,6 +1,7 @@
 // Боты уровня «Про»: десять бойцов, у каждого своя манера. Общее умение одинаково высокое: целятся в голову, гасят скорость перед выстрелом, держат прицел на углу ещё до врага,
 // ведут отдачу, держат углы, слышат шаги, передают позицию врага своим, мстят за товарища и бросают гранаты в цель, а не наугад.
 // Команда играет вместе (proTeam): собирается у входа, заходит под гранаты, меняет узел, если там ждут, стягивается к месту атаки и отбивает узел сообща. Сквозь стены не видит никто: всё решают глаза, слух и голос.
+// Правило честности: боец замечает врага, только если и враг в этот миг может видеть его у себя на экране (spot), а о невидимом враге знает лишь примерное место (hear) и смотрит не на него, а на угол, из-за которого тот выйдет (corner).
 import {WEAPONS,NADES,recoilAt,spreadOf} from './shared/weapons.js';
 import {sees,floorAt,dirOf,stepNade,idx,raycast,heightOf,EYE,EYE_CR} from './shared/physics.js';
 import {findPath} from './shared/nav.js';
@@ -8,22 +9,22 @@ const rnd=(a,b)=>a+Math.random()*(b-a),TAU=Math.PI*2,wrap=a=>{a=(a+Math.PI)%TAU;
 // react — реакция, с; err — промах первого наведения, град.; turn — скорость доводки; head — как часто целится в голову; ctl — доля отдачи, которую ведёт
 // burst — патронов подряд [близко, средне, далеко]; run — до скольких метров стреляет на ходу; duck — приседает в длинной очереди; push — как охотно идёт вперёд; util — гранаты; hold — сколько стоит на позиции
 // role: entry — входит первым, lurk — обходит в одиночку, awp — снайпер, lead — открывает вход гранатами, anchor — держит узел, all — всё понемногу
-const B={react:.165,err:.78,turn:17,head:.74,ctl:.955,burst:[14,7,3],run:0,duck:.3,push:.55,util:.95,hold:[4,9],guns:['granit','linza','klin'],role:'all'};
+const B={react:.150,err:.62,turn:19,head:.80,ctl:.965,burst:[16,8,3],run:7,duck:.3,push:.8,util:.95,hold:[2,6],guns:['granit','linza','klin'],role:'all'};
 export const PROS=[
   // сами идут в упор, стреляют длинными очередями на подскоке
-  {name:'Вихрь',role:'entry',react:.132,err:.58,turn:21,head:.80,ctl:.975,burst:[20,11,4],run:10,duck:.25,push:1,hold:[.6,2],guns:['granit','linza']},
+  {name:'Вихрь',role:'entry',react:.125,err:.40,turn:23,head:.95,ctl:.985,burst:[24,9,4],run:4,duck:.25,push:1,hold:[.4,1.6],guns:['granit','linza']},
   // решают первым выстрелом: короткие серии точно в голову
-  {name:'Осколок',role:'entry',react:.138,err:.52,turn:20,head:.90,ctl:.96,burst:[9,4,2],run:5,duck:.15,push:.85,hold:[1,3],guns:['granit']},
-  {name:'Наковальня',role:'all',react:.158,err:.50,turn:18,head:.93,ctl:.94,burst:[6,3,2],duck:.1,push:.6,hold:[3,7],guns:['granit','linza'],eco:'kulak'},
+  {name:'Осколок',role:'entry',react:.130,err:.42,turn:22,head:.93,ctl:.975,burst:[12,6,3],run:9,duck:.15,push:1,hold:[.6,2.2],guns:['granit']},
+  {name:'Наковальня',role:'all',react:.145,err:.44,turn:20,head:.94,ctl:.965,burst:[9,5,2],duck:.1,push:.8,hold:[2,5],guns:['granit','linza'],eco:'kulak'},
   // снайперы: выглянул — выстрелил — ушёл за угол
-  {name:'Беркут',role:'awp',react:.148,err:.52,turn:19,head:.35,push:.75,hold:[3,6],guns:['igla','lis','granit']},
-  {name:'Стужа',role:'awp',react:.130,err:.48,turn:21,head:.40,push:.8,hold:[2,5],guns:['igla','lis','granit']},
-  {name:'Маяк',role:'awp',react:.150,err:.44,turn:18,head:.35,push:.2,util:.8,hold:[7,14],guns:['igla','linza']},
+  {name:'Беркут',role:'awp',react:.140,err:.46,turn:20,head:.82,push:.85,hold:[2,5],guns:['granit','linza']},
+  {name:'Стужа',role:'awp',react:.128,err:.44,turn:22,head:.84,push:.9,hold:[1.5,4],guns:['granit','linza']},
+  {name:'Маяк',role:'awp',react:.140,err:.42,turn:20,head:.40,push:.35,util:.8,hold:[5,11],guns:['igla','linza']},
   // остальные роли
-  {name:'Маэстро',role:'all',react:.150,err:.56,head:.82,ctl:.965,push:.55,guns:['granit','igla','linza']},
-  {name:'Тень',role:'lurk',react:.150,err:.58,head:.82,ctl:.96,burst:[12,6,3],push:.3,util:.8,hold:[5,10],guns:['granit','linza']},
-  {name:'Компас',role:'lead',react:.172,err:.72,head:.70,push:.5,util:1,guns:['klin','granit','linza']},
-  {name:'Якорь',role:'anchor',react:.155,err:.62,head:.72,ctl:.975,burst:[18,9,4],duck:.5,push:.15,util:1,hold:[9,18],guns:['linza','val','granit']},
+  {name:'Маэстро',role:'all',react:.138,err:.50,head:.86,ctl:.975,push:.8,guns:['granit','igla','linza']},
+  {name:'Тень',role:'lurk',react:.140,err:.50,head:.86,ctl:.97,burst:[14,7,3],push:.5,util:.8,hold:[4,8],guns:['granit','linza']},
+  {name:'Компас',role:'lead',react:.158,err:.60,head:.78,push:.75,util:1,guns:['klin','granit','linza']},
+  {name:'Якорь',role:'anchor',react:.145,err:.54,head:.80,ctl:.98,burst:[20,10,4],duck:.5,push:.35,util:1,hold:[6,13],guns:['linza','val','granit']},
 ].map(p=>({...B,...p}));
 export const proOf=n=>PROS.find(p=>p.name===n)||{...B};
 // составы: в каждом есть вход, снайпер, помощник. При игре пятеро на пятеро выходят все десять, вдвоём — самые заметные
@@ -32,6 +33,41 @@ export const lineup=size=>{const[a,b]=Math.random()<.5?LINE:[LINE[1],LINE[0]];re
 
 const eyeOf=p=>[p.x,p.y+(p.crouch?EYE_CR:EYE),p.z],headY=q=>q.y+heightOf(q)-.17,chestY=q=>q.y+(q.crouch?.80:1.22);
 const hyp=Math.hypot,know=(a,x,z,t)=>{if(!a.last||t>=a.last.t)a.last={x,z,t}};
+// услышанное или сказанное товарищем: место примерное и обновляется не чаще раза в gap секунд, поэтому вести врага за стеной нельзя
+const hear=(r,a,x,z,e,gap,late)=>{if(r.now<(a.hearAt||0))return;a.hearAt=r.now+gap*rnd(.8,1.3);const u=rnd(0,TAU),l=e*Math.sqrt(Math.random());know(a,x+Math.sin(u)*l,z+Math.cos(u)*l,r.now-late)};
+// ---------- глаза
+// навесы, кроны, сушащееся бельё, купола: пули сквозь них летят, а глаз не видит. Ящики [x0,y0,z0,x1,y1,z1], столбы [x,z,r,y0,y1], полотна [x,z,x1,z1,y0,y1]
+const VEIL=new Map(),CROWN={tree:[2,3.2,7.1],bigtree:[4.6,6.2,11.6],pine:[1.45,1,6.6],dome:[6,0,6],cupola:[1.5,0,2.2],watertank:[1,2.4,4.3],tank:[2.05,0,5.3],tower:[2.5,0,4.6],scope:[2.8,0,4.6],dish:[.9,0,3.2]};
+function veils(m){
+  let v=VEIL.get(m);if(v)return v;v={b:[],c:[],q:[]};VEIL.set(m,v);const H=(x,z)=>{const i=idx(m,x|0,z|0);return i<0?0:m.h[i]};
+  for(const[x,z,w,d,y]of m.awnings||[]){const h=H(x+(w>>1),z+(d>>1))+y;v.b.push([x,h-.6,z,x+w,h,z+d])}
+  if(m.id==='greenhouse')for(const b of m.boxes||[])if(b.h<1)v.b.push([b.x,b.y+b.h,b.z,b.x+b.w,b.y+b.h+.45,b.z+b.d])
+  for(const p of m.props||[]){const c=CROWN[p.type],h=H(p.x,p.z);if(c)v.c.push([p.x+.5,p.z+.5,c[0]*p.s,h+c[1]*p.s,h+c[2]*p.s])}
+  for(const d of m.decor||[]){if(d.k==='clock')v.b.push([d.x-2,d.y,d.z-2,d.x+2,d.y+7,d.z+2]);if(d.k==='dome')v.c.push([d.x,d.z,d.r,d.y,d.y+.7+d.r]);if(d.k==='radome')v.c.push([d.x,d.z,d.r,d.y,d.y+d.r*2]);if(d.k==='line'&&d.v==='wash')v.q.push([d.x,d.z,d.x1,d.z1,d.y-.95-.2*(d.sag??.8),d.y])}
+  return v}
+export function veiled(m,a,b){
+  const v=veils(m),dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+  for(const q of v.b){let lo=0,hi=1;for(let i=0;i<3;i++){const d=i===0?dx:i===1?dy:dz,o=a[i];if(Math.abs(d)<1e-6){if(o<q[i]||o>q[i+3]){lo=2;break}continue}const u=(q[i]-o)/d,w=(q[i+3]-o)/d;lo=Math.max(lo,Math.min(u,w));hi=Math.min(hi,Math.max(u,w))}if(lo<=hi)return true}
+  const A=dx*dx+dz*dz;
+  for(const[x,z,R,y0,y1]of v.c){const ox=a[0]-x,oz=a[2]-z,B=ox*dx+oz*dz,D=B*B-A*(ox*ox+oz*oz-R*R);if(D<0||A<1e-6)continue;const s=Math.sqrt(D),t0=Math.max(0,(-B-s)/A),t1=Math.min(1,(-B+s)/A);if(t0>t1)continue;const p=a[1]+dy*t0,q=a[1]+dy*t1;if(Math.min(p,q)<y1&&Math.max(p,q)>y0)return true}
+  for(const[x,z,X,Z,y0,y1]of v.q){const ex=X-x,ez=Z-z,D=dx*ez-dz*ex;if(Math.abs(D)<1e-6)continue;const t=((x-a[0])*ez-(z-a[2])*ex)/D,u=((x-a[0])*dz-(z-a[2])*dx)/D;if(t<0||t>1||u<0||u>1)continue;const y=a[1]+dy*t;if(y>y0&&y<y1)return true}
+  return false}
+const clear=(m,a,b)=>sees(m,a,b)&&!veiled(m,a,b);
+// картинка у игрока отстаёт от сервера: чужих бойцов он видит там, где они были LAG секунд назад
+export const LAG=.13;
+// видят ли p и q друг друга. Глаза в глаза — взаимно всегда; если открыт только корпус, он должен быть открыт у обоих
+export function spot(r,p,q){
+  const m=r.map,e=eyeOf(p),E=eyeOf(q),near=hyp(q.x-p.x,q.z-p.z)<1.3;let t=null;
+  if(clear(m,e,E))t=E;else{const c=[q.x,chestY(q),q.z];if(clear(m,e,c)&&clear(m,E,[p.x,chestY(p),p.z]))t=c}
+  if(!t||!near&&r.fogged(e,t))return false;
+  const g=r.past(p,r.now-LAG);if(g===p||hyp(g.x-p.x,g.z-p.z)<.05)return true;return clear(m,E,[g.x,g.y+(g.crouch?EYE_CR:EYE),g.z])||clear(m,E,[g.x,chestY(g),g.z])}
+// куда навести прицел, если враг где-то там, но его не видно: на край ближайшего угла по дороге к нему. Место открыто и пусто — значит, он ушёл
+export function corner(r,p,L){
+  const a=p.ai,m=r.map,e=eyeOf(p);if(a.cor&&a.cor.t===L.t&&r.now<a.cor.at)return a.cor;
+  const to=(x,z)=>{const d=hyp(x-p.x,z-p.z)||1;return{t:L.t,at:r.now+rnd(.28,.42),yaw:Math.atan2(p.x-x,p.z-z),pitch:Math.atan2(floorAt(m,x,z)+1.55-e[1],d)}},l=hyp(L.x-p.x,L.z-p.z)<38?findPath(m,p.x,p.z,L.x,L.z):null;
+  if(l)for(let i=1;i<l.length;i++){const[x,z]=l[i];if(hyp(x-p.x,z-p.z)>1.6&&!sees(m,e,[x,floorAt(m,x,z)+1.5,z]))return a.cor=to(x,z)}
+  if(l&&r.now-L.t>.7)a.last=null;return a.cor=to(L.x,L.z)}
+
 // ввод в осях бойца из направления в мире
 const go=(p,inp,wx,wz,k=1)=>{const s=Math.sin(p.yaw),c=Math.cos(p.yaw);inp.x=(wx*c-wz*s)*k;inp.z=(wx*s+wz*c)*k};
 
@@ -39,7 +75,7 @@ export function proBuy(r,p){
   const X=p.pro,half=r.round===1||r.round===7;if(half){r.buy(p,Math.random()<.5?'armor':X.eco||'faza');if(X.role==='lead'){r.buy(p,'smoke');r.buy(p,'flash')}return}
   const cost=id=>WEAPONS[id].price,last=Math.max(...r.score)===6,mates=r.team(p.team).filter(q=>q.pro),poor=mates.filter(q=>!q.primary&&q.money<3400).length*2>mates.length,kit=(p.armor<50?650:0)+(p.helmet?0:350);
   if(!p.primary){
-    const full=X.guns.find(g=>cost(g)+kit<=p.money);
+    const want=X.role==='awp'&&Math.random()<.4?['igla',...X.guns]:X.guns,full=want.find(g=>cost(g)+kit<=p.money);
     if(full&&(last||!poor||p.money>5200))r.buy(p,full);
     else if(last||r.loss?.[p.team]===1&&p.money>2300){const g=['klin','shmel','osa'].find(g=>cost(g)+Math.min(650,kit)<=p.money);if(g)r.buy(p,g)}
     else{if(p.money>1500)r.buy(p,X.eco||'strizh');if(p.money>3000)r.buy(p,'armor');return} // копит на полную закупку
@@ -49,13 +85,13 @@ export function proBuy(r,p){
 }
 // что боец узнаёт кроме глаз: шаги бегущего врага рядом и голос тех, кто врага видит
 export function proSense(r,p){
-  const a=p.ai;if(a.seen){((r.info??=[{},{}])[p.team])[a.seen.id]={x:a.seen.x,z:a.seen.z,t:r.now,b:r.bomb?.carrier===a.seen.id};for(const q of r.team(p.team))if(q.pro&&q!==p&&q.alive&&q.ai&&!q.ai.seen&&hyp(q.x-p.x,q.z-p.z)<34&&r.now-(q.ai.last?.t??-9)>.6)know(q.ai,a.seen.x+rnd(-.6,.6),a.seen.z+rnd(-.6,.6),r.now-.3);return}
-  for(const q of r.players.values()){if(!q.alive||q.team===p.team)continue;const d=hyp(q.x-p.x,q.z-p.z),v=q.bot?hyp(q.vx,q.vz):q.sp||0;if(d<20&&v>3.4||d<40&&r.now-q.lastFire<.2){const e=d*.05;know(a,q.x+rnd(-e,e),q.z+rnd(-e,e),r.now-.4)}}
+  const a=p.ai;if(a.seen){((r.info??=[{},{}])[p.team])[a.seen.id]={x:a.seen.x,z:a.seen.z,t:r.now,b:r.bomb?.carrier===a.seen.id};for(const q of r.team(p.team))if(q.pro&&q!==p&&q.alive&&q.ai&&!q.ai.seen&&hyp(q.x-p.x,q.z-p.z)<34&&r.now-(q.ai.last?.t??-9)>.6)hear(r,q.ai,a.seen.x,a.seen.z,2,.9,.3);return}
+  for(const q of r.players.values()){if(!q.alive||q.team===p.team)continue;const d=hyp(q.x-p.x,q.z-p.z),v=q.bot?hyp(q.vx,q.vz):q.sp||0;if(d<20&&v>3.4||d<40&&r.now-q.lastFire<.2)hear(r,a,q.x,q.z,.8+d*.13,.9,.3)}
 }
 export function proAcquire(r,p,q){
   const a=p.ai,X=p.pro,pre=a.last&&r.now-a.last.t<4&&hyp(a.last.x-q.x,a.last.z-q.z)<4;
-  a.since=r.now;a.wait=X.react*rnd(.85,1.2)*(pre?.72:1.08);const off=Math.abs(wrap(Math.atan2(p.x-q.x,p.z-q.z)-p.yaw)),k=1+Math.min(1.2,off*1.3);
-  a.err=[gauss()*X.err*1.7*k,gauss()*X.err*k];a.aim=Math.random()<X.head;a.burst=0;a.nade=null;a.duck=Math.random()<X.duck;a.jab=0;
+  a.since=r.now;a.wait=X.react*rnd(.88,1.2)*(pre?.86:1.08);a.wait=r.now-(a.killAt??-9)<.7?Math.max(.09,a.wait*.6):Math.max(.145,a.wait);const off=Math.abs(wrap(Math.atan2(p.x-q.x,p.z-q.z)-p.yaw)),k=1+Math.min(1.2,off*1.3);
+  a.err=[gauss()*X.err*1.7*k,gauss()*X.err*k];a.aim=Math.random()<X.head;if(r.now-(a.killAt??-9)>.7)a.burst=0;a.nade=null;a.duck=Math.random()<X.duck;a.jab=0;
 }
 // перестрелка: доводка с упреждением, остановка перед серией, шаг в сторону между сериями
 export function proFight(r,p,inp,dt,w){
@@ -76,12 +112,13 @@ export function proFight(r,p,inp,dt,w){
   if(ready||r.now>=(a.next||0)-.10){if(run&&!awp){go(p,inp,tx,tz,.9)}else stop()}else go(p,inp,tx,tz);
   if(w.cat==='shotgun'&&d>6)go(p,inp,dx/d,dz/d);
   if(a.duck&&a.burst>4&&d<24&&!run)inp.crouch=true;
-  if(!ready||!on||!run&&sp>1.7&&!(d<4))return;
+  if(!ready||!on||!run&&sp>(awp?.5:d>18?1:1.7)&&!(d<(awp?2:4)))return;
+  if(!spot(r,p,q)){a.scan=0;return} // враг успел уйти за угол: в стену не стреляет
   if(r.now-p.lastFire>.35)a.burst=0;const lim=X.burst[d>28?2:d>13?1:0];
   if(!awp&&a.burst>=lim){a.next=r.now+rnd(.13,.25);a.burst=0;a.aim=Math.random()<X.head;a.err=[gauss()*X.err*.8,gauss()*X.err*.6];return}
   const s=spreadOf(w,{speed:run?Math.min(sp,2.6):sp,ground:p.ground,crouch:p.crouch,scoped:true,shots:a.burst||0})*.9+X.err*(awp?.05:.14),rest=1-X.ctl,dirs=[];
   for(let i=0;i<(w.pellets||1);i++)dirs.push(dirOf(p.yaw+(k[1]*rest+gauss()*s)*DEG,p.pitch+(k[0]*rest+gauss()*s)*DEG));
-  if(r.shoot(p,eye,dirs,r.now)){a.burst=(a.burst||0)+1;const gap=60/w.rpm;a.next=r.now+(w.auto?gap:Math.max(gap,.14));if(awp){a.back=r.now+Math.max(.5,gap-.25);a.cov=cover(r,p,q)}}
+  if(r.shoot(p,eye,dirs,r.now)){a.burst=(a.burst||0)+1;if(!q.alive)a.killAt=r.now;const gap=60/w.rpm;a.next=r.now+(w.auto?gap:Math.max(gap,.14));if(awp){a.back=r.now+Math.max(.5,gap-.25);a.cov=cover(r,p,q)}}
 }
 // ближайший шаг, после которого враг не видит
 function cover(r,p,q){const m=r.map,e=[q.x,headY(q),q.z],d=hyp(q.x-p.x,q.z-p.z)||1,ux=(q.x-p.x)/d,uz=(q.z-p.z)/d;for(const l of[1.2,2,2.8])for(const s of Math.random()<.5?[1,-1]:[-1,1])for(const b of[0,-.6]){const x=-uz*s+ux*b,z=ux*s+uz*b,g=hyp(x,z),X=p.x+x/g*l,Z=p.z+z/g*l,i=idx(m,X|0,Z|0);if(i<0||m.t[i]===1||Math.abs(m.h[i]-p.y)>.6||raycast(m,p.x,p.y+.7,p.z,x/g,0,z/g,l))continue;if(!sees(m,e,[X,p.y+1.4,Z]))return[x/g,z/g]}return null}

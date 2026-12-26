@@ -1,0 +1,4 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Анимации ножей — VOLTLINE</title><link rel="icon" type="image/svg+xml" href="/assets/icon.svg"><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script></head><body>
+<div id="load"><img src="/assets/logo.svg" alt="VOLTLINE"><p role="status">Загружаю ножи и руки</p></div>
+<script type="module">import {loadModels} from './js/models.js';import {open} from './js/knifelab.js';await Promise.all([loadModels(),document.fonts.load('800 20px "Sofia Sans Condensed"','АB')]);document.getElementById('load').remove();window.lab=open(document.body,()=>location.href='/');</script></body></html>

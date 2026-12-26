@@ -96,8 +96,10 @@ export function place(arms,vid,h,view,vm,o,d={},op={}){
 }
 
 // рука ведёт предмет: дорожка двигает запястье и локоть, разворачивает предплечье, сгибает кисть; нож следует за кистью
-const HS={w:new T.Vector3(),e:new T.Vector3(),q:null},HQ=new T.Quaternion();
+const HS={w:new T.Vector3(),e:new T.Vector3(),q:null,hq:null},HQ=new T.Quaternion(),HK=new T.Quaternion();
 function placeHand(arms,h,view,vm,o,d,op){
-  const w=arms.r.w,u=w.userData,s=handState(view,vm,o,d,HS);s.q=null;if(d.rx||d.ry||d.rz)s.q=HQ.setFromEuler(e0.set((d.rx||0)*.6,(d.ry||0)*.6,(d.rz||0)*.6,'YXZ'));fold(u,o?.fa,o?.fb);if(o?.ro)op.ro=o.ro;
-  op.lh=o&&'Wx'in o?o:null;const H=arms.knife(s);op.pose=o&&'f0'in o?poseOf(arms.r.id,o):null;selfMatrix(o,H).decompose(w.position,w.quaternion,w.scale);arms.poseHand(s,op);
+  const w=arms.r.w,u=w.userData,s=o?.kn?HS:handState(view,vm,o,d,HS);s.q=s.hq=null;
+  if(o?.kn){const X=vm.x*.01+(d.px||0),Y=vm.z*.01+(d.py||0),Z=-vm.y*.01+(d.pz||0);s.w.copy(o.w);s.w.x+=X;s.w.y+=Y;s.w.z+=Z;s.e.copy(o.e);s.e.x+=X;s.e.y+=Y;s.e.z+=Z;s.hq=HK.copy(o.hq)}
+  if(d.rx||d.ry||d.rz)s.q=HQ.setFromEuler(e0.set((d.rx||0)*.6,(d.ry||0)*.6,(d.rz||0)*.6,'YXZ'));fold(u,o?.fa,o?.fb);if(o?.ro)op.ro=o.ro;
+  op.lh=o&&'Wx'in o?o:null;op.pose=o&&'f0'in o?poseOf(arms.r.id,o):null;if(o?.kn){w.position.copy(o.kp);w.quaternion.copy(o.kq);w.scale.set(1,1,1)}else selfMatrix(o,arms.knife(s)).decompose(w.position,w.quaternion,w.scale);arms.poseHand(s,op);
 }

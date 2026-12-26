@@ -1,10 +1,10 @@
 // Витрина: крупный предмет с вращением мышью, предмет в руках с анимациями, картинки карточек.
-import * as T from 'three';import {ITEMS} from '/shared/items.js';import * as M from './models.js';import * as VM from './viewmodel.js';import * as PR from './profile.js';import * as A from './audio.js';import {gloveReady} from './hands.js';import {KnifeAnimationController} from './knifectl.js';import {art} from './stickers.js';
+import * as T from 'three';import {ITEMS} from '/shared/items.js';import * as M from './models.js';import * as VM from './viewmodel.js';import * as PR from './profile.js';import * as A from './audio.js';import {gloveReady} from './hands.js';import {ProceduralKnifeAnimator} from './ProceduralKnifeAnimator.js';import {art} from './stickers.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),cl=(x,a,b)=>Math.max(a,Math.min(b,x));
 function lights(s,k=1){for(const[c,i,x,y,z]of[['#fff1de',3.2*k,-2.4,3.4,2.6],['#9fc0ff',1.5*k,3,1.2,-2.4],['#ff4a52',1.3*k,-3,.4,-2.2]]){const l=new T.DirectionalLight(c,i);l.position.set(x,y,z);s.add(l)}s.environmentIntensity=.85}
 // ---------- руки от первого лица
 export class Hands{
-  constructor(){this.s=new T.Scene();lights(this.s);this.cam=new T.PerspectiveCamera(50,1,.01,10);this.anim=new KnifeAnimationController();this.t=0}
+  constructor(){this.s=new T.Scene();lights(this.s);this.cam=new T.PerspectiveCamera(50,1,.01,10);this.anim=new ProceduralKnifeAnimator();this.t=0}
   set({team=0,skin=0,glove='field',id='blade',fin='std'}){
     const k=team+'-'+skin+'-'+glove+(M.isAgent(skin)&&!M.agentReady(skin)?(M.needAgent(skin),'?'):'');if(this.k!==k){if(this.arms)this.s.remove(this.arms.o);this.arms=new M.Arms(team,skin,glove);this.s.add(this.arms.o);this.k=k;this.id=null}
     if(this.id!==id||this.fin!==fin){this.id=id;this.fin=fin;this.h=M.HOLD[id];this.arms.hold(id,fin);this.anim.equip(id)}}

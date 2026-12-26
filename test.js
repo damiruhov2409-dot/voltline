@@ -1,5 +1,5 @@
 // Боты сами играют матчи на всех картах без окна.
-import assert from 'node:assert';import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';import {Room,hitBody} from './room.js';import {MAPS} from './shared/maps.js';import {movePlayer,BODY,heightOf} from './shared/physics.js';import {WEAPONS,GEAR,recoilAt} from './shared/weapons.js';import {KNIVES,GLOVES,AGENTS,cleanLook} from './shared/items.js';
+import assert from 'node:assert';import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';import {Room,hitBody} from './room.js';import {MAPS} from './shared/maps.js';import {movePlayer,BODY,heightOf,sees,EYE,EYE_CR} from './shared/physics.js';import {WEAPONS,GEAR,recoilAt} from './shared/weapons.js';import {KNIVES,GLOVES,AGENTS,cleanLook} from './shared/items.js';import {LAG,veiled} from './bots.js';
 // у каждого предмета свой код: одинаковые коды подменяют один предмет другим; blade — штатный нож, он и оружие, и предмет
 {const ids=[KNIVES,GLOVES,AGENTS,WEAPONS,GEAR].flatMap(o=>Object.keys(o));assert.deepEqual(ids.filter((v,i)=>v!=='blade'&&ids.indexOf(v)!==i),[],'повтор кода предмета');for(const a of Object.values(AGENTS))assert(GLOVES[a.glove],'нет перчаток '+a.glove);assert.deepEqual(cleanLook(['нет','ghost','__proto__','raven']),[0,'ghost','blade','field',{}])}
 const body={x:0,y:0,z:-10,crouch:false};
@@ -65,4 +65,9 @@ await Promise.all((only.length?only:Object.keys(MAPS)).map(async id=>{const q=aw
   Object.assign(p,{x:20.5,y:0,z:20,alive:true,goAt:r.now});Object.assign(b,{x:20.5,y:0,z:17,vx:0,vz:0,alive:true,ai:null});let min=9,far=-9;for(let i=0;i<30*14;i++){r.now+=1/30;p.budget=2;r.think(b,1/30);if(b.ai&&!b.ai.path)b.ai.goal={x:20.5,z:36,k:'go'};
    if(push&&i>60){const z=Math.max(b.z+BODY,p.z-4/30);r.onMsg(p,{t:'mv',x:20.5+(i%2?.02:0),y:0,z,yaw:0,pitch:0})}else if(push)r.onMsg(p,{t:'mv',x:20.5+(i%2?.02:0),y:0,z:20,yaw:0,pitch:0});min=Math.min(min,Math.hypot(b.x-p.x,b.z-p.z));far=Math.max(far,b.z-p.z)}return{min,far,z:p.z}};
  const a=go(true),b=go(false);assert(a.min>BODY-.12&&a.far<0,`бот прошёл сквозь игрока: ${a.min}, ${a.far}`);assert(a.z<14,'бот не уступает дорогу: '+a.z);assert(b.far>1,'стоящий игрок запирает проход')}
+// честность «Про»: выстрел бывает, только если стрелок уже виден жертве на её экране, где бойцы отстают на LAG секунд; сквозь навес не видно
+{const eye=(p,k)=>[p.x,p.y+(k??(p.crouch?EYE_CR:EYE)),p.z],r=new Room({code:'Ч',map:'dust',diff:'pro'}),L=[...r.players.values()],sh=r.shoot.bind(r);let n=0,bad=0;
+ r.shoot=(p,o,d,at)=>{const q=p.ai.seen,g=r.past(p,r.now-LAG),v=sees(r.map,eye(q),eye(g))||sees(r.map,eye(q),eye(g,g.crouch?.8:1.22)),ok=sh(p,o,d,at);if(ok&&p.held!=='blade'){n++;if(!v)bad++}return ok};
+ for(let i=0;i<30*60*12;i++)r.tick(1/30);assert(L.every(p=>p.pro)&&n>300,'мало выстрелов: '+n);assert(bad<=n*.005,`стрельба из-за стены: ${bad} из ${n}`);
+ const m=MAPS.dust,[x,z,w,d,y]=m.awnings[0],h=m.h[(z+(d>>1))*m.W+x+(w>>1)]+y,X=x+w/2,Z=z+d/2;assert(veiled(m,[X,h-2,Z],[X,h+2,Z]),'навес не закрывает обзор');assert(!veiled(m,[X-1,h-2,Z],[X+1,h-2,Z]),'под навесом темно')}
 console.log('Все проверки пройдены');
