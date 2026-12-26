@@ -9,8 +9,8 @@ const FC=Array.from({length:NF},(_,i)=>'f'+i),LK=Object.keys(LEFT0);
 const CHN=['px','py','pz','ex','ey','ez','fr','wf','wd','w','gt','hr','fa','fb','li','sl','fd','hk',...OC,'ot',...FC],NC=CHN.length,TURN=new Set(['w','hr']),STILL=CHN.map(n=>/^f\d|^o/.test(n)),blank=()=>{const o={};for(const n of CHN)o[n]=0;for(const n of LK)o[n]=LEFT0[n];return o};
 // ---------- инерция. Рука — груз на пружинах: плечо ведёт, предплечье доворачивается следом, кисть догоняет последней и чуть проскакивает. [канал, частота, затухание, доля скорости цели]
 const BODY=[['px',38,.95,.85],['py',38,.95,.85],['pz',38,.95,.85],['fr',26,.64,.74],['wf',20,.46,.64],['wd',20,.46,.64]],BI=BODY.map(b=>CHN.indexOf(b[0])),SUB=1/240;
-// левая рука наготове: свободный кулак перед собой, видно запястье
-const GUARD={...LEFT0,Wx:-.158,Wy:-.162,Wz:-.34,Ex:-.30,Ey:-.40,Ez:-.04,Wr:-1.0,Wf:.10,Wd:0,G2:.55};
+// левая рука наготове: раскрытая кисть перед собой, пальцы чуть согнуты
+const GUARD={...LEFT0,Wx:-.165,Wy:-.150,Wz:-.33,Ex:-.30,Ey:-.42,Ez:-.02,Wr:-.75,Wf:.12,Wd:.10,G2:.12};
 const MIX={draw:0,holster:.14,insp:.24,slash:.13,idle:.34},COMBO=1.15;
 // разница x0 со скоростью v0 уходит в ноль за T многочленом пятой степени: положение, скорость и ускорение непрерывны
 function ease(x0,v0,T,t){if(x0*v0<0)T=Math.min(T,-5*x0/v0);if(t>=T||T<1e-4)return 0;const s=x0<0?-1:1,x=x0*s,v=v0*s,T2=T*T,a=Math.max(0,(-8*v*T-20*x)/T2),A=-(a*T2+6*v*T+12*x)/(2*T2*T2*T),B=(3*a*T2+16*v*T+30*x)/(2*T2*T2),C=-(3*a*T2+12*v*T+20*x)/(2*T2*T);return s*((((A*t+B)*t+C)*t+a/2)*t+v)*t+x0}
@@ -89,6 +89,8 @@ export class KnifeAnimationController extends Anim{
     const T=Math.min(dt,.06),n=Math.max(1,Math.ceil(T/SUB)),h=T/n;for(let i=0;i<6;i++){const b=BODY[i],w=i<3?b[1]:b[1]*soft,x1=o[b[0]],x0=sx[i],xv=T>1e-5?(x1-x0)/T:0,k=w*w,c=2*b[2]*w;let y=sy[i],v=sv[i];for(let s=1;s<=n;s++){v+=(k*(x0+(x1-x0)*s/n-y)+c*(b[3]*xv-v))*h;y+=v*h}sx[i]=x1;sy[i]=y;sv[i]=v;o[b[0]]=y}}
   // левая рука видна в покое и уходит вниз, пока нож показывают
   guard(dt,o){
-    const tr=this.tr,n=this.name,g=this.pf.guard||GUARD,to=!tr?1:n==='insp'?(this.t>tr.d-.62?1:0):n==='draw'?(this.t>tr.d*.36?1:0):n==='slash'?.2:0,w=to>this.lg?10:n==='slash'?24:12.5,x=this.lg-to,j=(this.lv+w*x)*dt,e=Math.exp(-w*dt);this.lg=to+(x+j)*e;this.lv=(this.lv-w*j)*e;
-    const k=this.lg,t=this.clk;for(const c of LK)o[c]=LEFT0[c]+(g[c]-LEFT0[c])*k;o.Wq=0;o.Wy+=(.0016*Math.sin(t*1.6+.8)+this.bs*.006-this.ld*.30+this.ay*.25)*k;o.Wx+=(.0009*Math.sin(t*.9)+this.bc*.005-this.ax*.30)*k;o.Wf+=(.025*Math.sin(t*1.1+2)+this.ld*1.2)*k;o.Wd+=(.018*Math.sin(t*.8)-this.ax*.6)*k}
+    const tr=this.tr,n=this.name,g=this.pf.guard||GUARD,to=!tr?1:n==='insp'?(this.t>tr.d-.62?1:0):n==='draw'?(this.t>tr.d*.36?1:0):n==='slash'?(this.t>tr.d-.34?1:0):0,w=to>this.lg?10:n==='slash'?26:12.5,x=this.lg-to,j=(this.lv+w*x)*dt,e=Math.exp(-w*dt);this.lg=to+(x+j)*e;this.lv=(this.lv-w*j)*e;
+    const k=this.lg,t=this.clk;for(const c of LK)o[c]=LEFT0[c]+(g[c]-LEFT0[c])*k;o.Wq=0;o.Wy+=(.0016*Math.sin(t*1.6+.8)+this.bs*.006-this.ld*.30+this.ay*.25)*k;o.Wx+=(.0009*Math.sin(t*.9)+this.bc*.005-this.ax*.30)*k;o.Wf+=(.025*Math.sin(t*1.1+2)+this.ld*1.2)*k;o.Wd+=(.018*Math.sin(t*.8)-this.ax*.6)*k
+    // на замахе и ударе левая рука уходит вниз и влево, чтобы не встретиться с ножом
+    if(n==='slash'){o.Wx-=.16*(1-k);o.Wy-=.12*(1-k);o.Ex-=.12*(1-k);o.Ey-=.10*(1-k)}}
 }

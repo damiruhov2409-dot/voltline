@@ -1,8 +1,8 @@
 // Профиль игрока хранится в браузере: уровень, кредиты, статистика, раскраски, внешний вид, набор закупки.
-import {ITEMS} from '/shared/items.js';import {FINISH,STICKER,packLook} from '/shared/skins.js';import * as ST from './store.js';
-export {FINISH,STICKER};
+import {ITEMS} from '/shared/items.js';import {FINISH,KFIN,STICKER,packLook} from '/shared/skins.js';import * as ST from './store.js';
+export {FINISH,KFIN,STICKER};
 export const LOOKS=[['Сапёр','Следопыт','Кочегар'],['Щит','Штурман','Техник']];
-const base=()=>({name:'',xp:0,v:2,cr:1000,look:[0,0],own:['std'],fin:{},stk:[],stick:{},items:['blade','field'],eq:{knife:'blade',glove:'field'},got:{},fav:null,kit:['granit','armor','helmet','smoke'],st:{m:0,w:0,k:0,d:0,a:0,hs:0,sh:0,hit:0,plant:0},notes:[{t:'Добро пожаловать. За убийства и победы в матчах начисляются опыт и кредиты. На кредиты берут ножи, перчатки и раскраски.',at:Date.now(),n:1}],last:[]});
+const base=()=>({name:'',xp:0,v:2,cr:1000,look:[0,0],own:['std'],fin:{},kown:['std'],stk:[],stick:{},items:['blade','field'],eq:{knife:'blade',glove:'field'},got:{},fav:null,kit:['granit','armor','helmet','smoke'],st:{m:0,w:0,k:0,d:0,a:0,hs:0,sh:0,hit:0,plant:0},notes:[{t:'Добро пожаловать. За убийства и победы в матчах начисляются опыт и кредиты. На кредиты берут ножи, перчатки и раскраски.',at:Date.now(),n:1}],last:[]});
 export let me=base();
 try{const s=ST.get('voltProfile');if(s){me={...me,...s,st:{...me.st,...s.st},eq:{...me.eq,...s.eq}};if(!s.v){me.v=2;me.cr+=1000;me.notes.unshift({t:'Открылся магазин ножей и перчаток. Начислено 1000 кредитов.',at:Date.now(),n:1})}}else me.name=localStorage.voltName||''}catch{}
 const subs=new Set();export const onChange=f=>subs.add(f);
@@ -15,14 +15,17 @@ let run={xp:0,cr:0};export const session=()=>run;export const startSession=()=>r
 export function earn(xp,cr){const a=level().l;me.xp+=xp;me.cr+=cr;run.xp+=xp;run.cr+=cr;const b=level().l;if(b>a){me.cr+=100*(b-a);note(`Уровень ${b}. Начислено ${100*(b-a)} кредитов.`)}save();return b>a?b:0}
 export const stat=(k,n=1)=>{me.st[k]=(me.st[k]||0)+n};
 export function buyFinish(id){const f=FINISH[id];if(!f||me.own.includes(id)||me.cr<f.price)return false;me.cr-=f.price;me.own.push(id);note(`Раскраска «${f.name}» теперь в инвентаре.`);save();return true}
-export const finish=id=>me.own.includes(me.fin[id])?me.fin[id]:'std';
+// раскраски ножей покупаются отдельно и подходят к любому ножу; у каждого ножа своя
+export function buyKnifeFinish(id){const f=Object.hasOwn(KFIN,id)&&KFIN[id];if(!f||me.kown.includes(id)||me.cr<f.price)return false;me.cr-=f.price;me.kown.push(id);note(`Раскраска ножа «${f.name}» теперь в инвентаре.`);save();return true}
+const isKnife=id=>ITEMS[id]?.type==='knife',ownOf=id=>isKnife(id)?me.kown:me.own;
+export const finish=id=>ownOf(id).includes(me.fin[id])?me.fin[id]:'std';
 // наклейки: купленную можно клеить на любое оружие сколько угодно раз, у каждого образца четыре места
 export function buySticker(id){const s=STICKER[id];if(!s||me.stk.includes(id)||me.cr<s.price)return false;me.cr-=s.price;me.stk.push(id);note(`Наклейка «${s.name}» теперь в инвентаре.`);save();return true}
 export const stickers=id=>[0,1,2,3].map(i=>{const s=me.stick[id]?.[i];return s&&me.stk.includes(s)?s:null});
 export function stickOn(id,i,s){const a=stickers(id);a[i]=s||null;if(a.some(Boolean))me.stick[id]=a;else delete me.stick[id];save()}
 // раскраска и наклейки одной строкой: её понимают модель, витрина и сервер
-export const paintOf=(id,fin=finish(id))=>packLook(fin,stickers(id));
-const guns=()=>{const r={};for(const id of new Set([...Object.keys(me.fin),...Object.keys(me.stick)])){const l=paintOf(id);if(l!=='std')r[id]=l}return r};
+export const paintOf=(id,fin=finish(id))=>isKnife(id)?fin:packLook(fin,stickers(id));
+const guns=()=>{const r={};for(const id of new Set([...Object.keys(me.fin),...Object.keys(me.stick)])){const l=paintOf(id);if(l!=='std'&&!isKnife(id))r[id]=l}const k=finish(knife());if(k!=='std')r.knife=k;return r};
 
 // ---------- предметы: купленное хранится в items, надетое в eq (нож, перчатки) и look (агент или форма за каждую команду)
 export const has=id=>me.items.includes(id);

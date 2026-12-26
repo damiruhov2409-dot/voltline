@@ -1,5 +1,5 @@
 // Каталог косметики. Модели ножей и перчаток свои: см. public/js/knives.js и tools/blender/hands.py.
-import {cleanGuns} from './skins.js';import {SLOT} from './slots.js';
+import {cleanGuns,KFIN} from './skins.js';import {SLOT} from './slots.js';
 export const RARITY=[{name:'Серийный',c:'#9ba2ac'},{name:'Заказной',c:'#62b8a2'},{name:'Редкий',c:'#dfa54c'},{name:'Именной',c:'#ee5a60'},{name:'Реликвия',c:'#f1e3bd'}];
 // Ножи отличаются только видом и анимациями: урон и скорость у всех одинаковые.
 export const KNIVES={
@@ -15,13 +15,18 @@ export const KNIVES={
   mahaon:{name:'Махаон',r:4,price:2600,desc:'Две рукояти на осях и клинок в цветах закалки. При осмотре рукояти раскрываются и машут вокруг клинка, как крылья.'},
 };
 export const GLOVES={
-  field:{name:'Полевые',r:0,price:0,desc:'Плотная ткань, кожаная ладонь и мягкие подушки на костяшках. Выдаются каждому.'},
+  field:{name:'Полевые',r:0,price:0,desc:'Плотная серая ткань, замшевая ладонь, кожаная накладка с кантом. Выдаются каждому.'},
   rigger:{name:'Монтажник',r:1,price:400,desc:'Мягкая коричневая кожа со складками, без пальцев.'},
   wraps:{name:'Бинты',r:1,price:500,desc:'Хлопковая лента в несколько слоёв, у запястья красная повязка. Кончики пальцев открыты.'},
-  dunes:{name:'Сухой ветер',r:2,price:700,desc:'Дышащая сетка с каналами вдоль тыла и литые накладки на костяшках.'},
-  forge:{name:'Горн',r:3,price:1300,desc:'Самые массивные: толстая подкладка, красные кожаные вставки, крупные литые костяшки и щитки на пальцах.'},
-  rime:{name:'Наледь',r:3,price:1300,desc:'Утеплённые: простёжка ромбами, валики на пальцах и стальные костяшки.'},
-  watch:{name:'Часовщик',r:4,price:2200,desc:'Тёмно-зелёная кожа, латунные пластины на пальцах.'},
+  marsh:{name:'Болотник',r:1,price:600,desc:'Лесной камуфляж из угловатых клиньев, ладонь из рыжей замши, оранжевый кант.'},
+  dunes:{name:'Сухой ветер',r:2,price:700,desc:'Песочный камуфляж по дышащей сетке, рёбра на костяшках.'},
+  slalom:{name:'Слалом',r:2,price:900,desc:'Белая сетка с синими косыми полосами и рыжим кантом. Видно издалека.'},
+  forge:{name:'Горн',r:3,price:1300,desc:'Красные соты, чёрная кожа и четыре гранёных щитка на костяшках.'},
+  ivolga:{name:'Иволга',r:3,price:1300,desc:'Жёлто-чёрные косые полосы, щитки на костяшках и фалангах.'},
+  rime:{name:'Наледь',r:3,price:1300,desc:'Утеплённые: простёжка ромбами, синяя замша и голубой кант.'},
+  charoit:{name:'Чароит',r:4,price:1900,desc:'Ткань с узором фиолетового камня: светлые жилы нигде не повторяются.'},
+  watch:{name:'Часовщик',r:4,price:2200,desc:'Тёмно-зелёная кожа, ладонь цвета коньяка, латунные щитки на костяшках.'},
+  zarnitsa:{name:'Зарница',r:4,price:2400,desc:'Кожа с тиснёными перьями: от вишнёвого у запястья до золотого на пальцах.'},
 };
 // Агенты: внешний вид бойца. Модели собирает tools/blender/agents.py, зоны попадания у всех одинаковые.
 export const AGENTS={
@@ -37,5 +42,5 @@ export const AGENTS={
 export const ITEMS={};for(const[t,l]of[['knife',KNIVES],['glove',GLOVES],['agent',AGENTS]])for(const k in l)ITEMS[k]={...l[k],id:k,type:t};
 // у агента свои перчатки, пока игрок не надел купленные
 export const gloveFor=(skin,glove)=>glove&&glove!=='field'?glove:AGENTS[skin]?.glove||'field';
-// вид игрока, пришедший по сети: [форма за «Разряд», форма за «Заслон», нож, перчатки]
-export function cleanLook(l){const a=Array.isArray(l)?l:[],s=v=>typeof v==='string'?(ITEMS[v]?.type==='agent'?v:0):Math.max(0,Math.min(2,v|0)),it=(v,t,d)=>typeof v==='string'&&Object.hasOwn(ITEMS,v)&&ITEMS[v].type===t?v:d;return[s(a[0]),s(a[1]),it(a[2],'knife','blade'),it(a[3],'glove','field'),cleanGuns(a[4],Object.keys(SLOT))]}
+// вид игрока, пришедший по сети: [форма за «Разряд», форма за «Заслон», нож, перчатки, раскраски]; раскраска ножа лежит среди них под именем knife
+export function cleanLook(l){const a=Array.isArray(l)?l:[],s=v=>typeof v==='string'?(ITEMS[v]?.type==='agent'?v:0):Math.max(0,Math.min(2,v|0)),it=(v,t,d)=>typeof v==='string'&&Object.hasOwn(ITEMS,v)&&ITEMS[v].type===t?v:d,g=cleanGuns(a[4],Object.keys(SLOT)),kf=a[4]?.knife;if(typeof kf==='string'&&kf!=='std'&&Object.hasOwn(KFIN,kf))g.knife=kf;return[s(a[0]),s(a[1]),it(a[2],'knife','blade'),it(a[3],'glove','field'),g]}

@@ -33,6 +33,11 @@ await Promise.all((only.length?only:Object.keys(MAPS)).map(async id=>{const q=aw
  r.onMsg(a,{t:'buy',id:'granit'});r.onMsg(a,{t:'drop'});assert.equal(r.items.length,1);assert.equal(r.items[0].sk,look,'раскраска ушла на землю');
  Object.assign(b,{x:r.items[0].x,y:r.items[0].y,z:r.items[0].z});r.onMsg(b,{t:'pick'});assert.equal(b.primary,'granit');assert.equal(me(B).px,look,'подобравший видит чужую раскраску');assert.equal(gs(A,b),look,'и остальные тоже');
  r.onMsg(b,{t:'drop'});assert.equal(r.items[0].sk,look,'раскраска сохраняется и дальше');assert.equal(gs(A,b),'dune');b.money=9999;r.items=[];r.onMsg(b,{t:'buy',id:'granit'});assert.equal(me(B).px,undefined);r.onMsg(b,{t:'drop'});assert.equal(r.items[0].sk,'dune')}
+// раскраска ножа: чужое имя не проходит, своя видна остальным и не мешает раскраскам оружия
+{assert.equal(cleanLook([0,0,'serp','field',{knife:'zarya',granit:'dune'}])[4].knife,'zarya');for(const x of['нет','constructor','__proto__','std',5,null,['zarya']])assert(!Object.hasOwn(cleanLook([0,0,'serp','field',{knife:x}])[4],'knife'));
+ const o=[],r=new Room({code:'Q',map:'shipyard',mode:'range'}),p=r.join({readyState:1,send:s=>o.push(JSON.parse(s))},'Т',0,[0,0,'serp','field',{knife:'zarya',granit:'dune'}]);r.tick(1/30);const g=o.filter(m=>m.t==='roster').at(-1).pl.find(q=>q.id===p.id).gs;assert.deepEqual([g.knife,g.granit],['zarya','dune'])}
+// боты «Про»: у каждого свой почерк, имена не повторяются, и «Сильных» они обыгрывают
+{const r=new Room({code:'P',map:'shipyard',diff:'pro'});r.cast=()=>{};r.tick(1/30);const l=[...r.players.values()];assert.equal(l.length,10);assert(l.every(p=>p.pro),'у каждого бота есть почерк');assert.equal(new Set(l.map(p=>p.name)).size,10,'имена разные');for(let i=0;i<30*60*6;i++)r.tick(1/30);assert(l.some(p=>p.k>0),'они воюют')}
 // горючая смесь: жжёт врага и бросившего, не жжёт своих, гаснет от дыма и сама через 7 секунд
 {const mk=()=>{const out=[],r=new Room({code:'F',map:'shipyard',mode:'range'}),p=r.join({readyState:1,send:s=>out.push(JSON.parse(s))},'Т',0);r.tick(1/30);const foe=r.team(1)[0],pal=r.team(0).find(q=>q!==p)||null;return{r,p,foe,pal,out}},
   put=(q,x,y,z)=>Object.assign(q,{x,y,z,vx:0,vy:0,vz:0}),run=(s,sec,each)=>{for(let i=0;i<sec*30;i++){each?.();s.r.now+=1/30;s.r.burn(1/30)}};

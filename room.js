@@ -1,12 +1,13 @@
 import {MAPS,siteAt} from './shared/maps.js';
 import {WEAPONS,GEAR,NADES,recoilAt,spreadOf} from './shared/weapons.js';
 import {movePlayer,raycast,sees,floorAt,dirOf,stepNade,heightOf,idx,EYE,EYE_CR,STEP,BODY} from './shared/physics.js';
-import {findPath} from './shared/nav.js';import {cleanLook,KNIVES,AGENTS} from './shared/items.js';import {FINISH,SK,packLook} from './shared/skins.js';import {SLOT} from './shared/slots.js';
+import {findPath} from './shared/nav.js';import {cleanLook,KNIVES,AGENTS} from './shared/items.js';import {FINISH,KFIN,SK,packLook} from './shared/skins.js';import {SLOT} from './shared/slots.js';
+import {proOf,lineup,proBuy,proSense,proAcquire,proFight,proWatch,proSpot,proNade,proThrow,proDodge} from './bots.js';
 
 export const TICK=30;
 const RULES={buy:10,live:105,post:5,fuse:40,plant:3,defuse:7,defuseKit:3.5,win:7,half:6,maxMoney:12000};
 const BOT_NAMES=['Кварц','Рысь','Болт','Мятный','Тайга','Гром','Пиксель','Север','Штиль','Уголь','Комета','Филин'];
-const DIFF={easy:{react:.75,err:4.2,turn:4},normal:{react:.42,err:2.3,turn:7},hard:{react:.24,err:1.2,turn:12}};
+const DIFF={easy:{react:.75,err:4.2,turn:4},normal:{react:.42,err:2.3,turn:7},hard:{react:.24,err:1.2,turn:12},pro:{react:.16,err:.5,turn:17}};
 const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0];
 const gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
 const r2=v=>Math.round(v*100)/100;
@@ -15,13 +16,13 @@ let nextId=1;
 // боты чаще выходят агентами, иногда в стандартной форме
 const botSkin=()=>Math.random()<.7?pick(Object.keys(AGENTS)):Math.random()*3|0;
 // у ботов часть оружия раскрашена, иногда с наклейками
-const botGuns=()=>{const r={};for(const id in SLOT)if(Math.random()<.4)r[id]=packLook(pick(Object.keys(FINISH)),[0,1,2,3].map(()=>Math.random()<.35?pick(SK):null));return r};
+const botGuns=()=>{const r={};for(const id in SLOT)if(Math.random()<.4)r[id]=packLook(pick(Object.keys(FINISH)),[0,1,2,3].map(()=>Math.random()<.35?pick(SK):null));if(Math.random()<.6)r.knife=pick(Object.keys(KFIN));return r};
 export class Room{
   constructor({code,map,mode='match',size=5,diff='normal',open=true}){
     this.code=code;this.map=MAPS[map]||MAPS.shipyard;this.mode=mode==='range'?'range':'match';
-    this.size=Math.max(1,Math.min(5,size|0||5));this.diff=DIFF[diff]?diff:'normal';this.open=!!open;
+    this.size=Math.max(1,Math.min(5,size|0||5));this.diff=DIFF[diff]?diff:'normal';this.open=!!open;this.pros=this.diff==='pro'&&this.mode==='match';
     this.players=new Map();this.nades=[];this.smokes=[];this.fires=[];this.items=[];this.bomb=null;this.now=0;this.score=[0,0];this.round=0;this.loss=[0,0];
-    this.names=[...BOT_NAMES].sort(()=>Math.random()-.5);
+    this.names=this.pros?lineup(this.size):[...BOT_NAMES].sort(()=>Math.random()-.5);
     this.fillBots();this.startRound();
   }
   get humans(){return [...this.players.values()].filter(p=>!p.bot)}
@@ -30,7 +31,7 @@ export class Room{
   cast(m){const s=JSON.stringify(m);for(const p of this.players.values())if(p.ws&&p.ws.readyState===1)p.ws.send(s)}
   make(name,team,ws){
     const p={id:nextId++,name,team,ws,bot:!ws,x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,pitch:0,ground:true,crouch:false,hp:0,alive:false,k:0,d:0,a:0,dmgBy:new Map(),money:800,hist:[],budget:1,lastFire:-9,blind:0,use:false,act:0,look:ws?cleanLook(null):cleanLook([botSkin(),botSkin(),pick(Object.keys(KNIVES)),'field',botGuns()]),...this.kit0()};
-    this.players.set(p.id,p);return p;
+    if(p.bot&&this.pros)p.pro=proOf(name);this.players.set(p.id,p);return p;
   }
   kit0(){return {primary:null,px:null,secondary:'chizh',held:'chizh',armor:0,helmet:false,bought:{},kit:false,he:0,flash:0,smoke:0,fire:0,ammo:{chizh:[WEAPONS.chizh.mag,WEAPONS.chizh.res]},reloadAt:0,insp:0}}
   fillBots(){
@@ -138,7 +139,7 @@ export class Room{
     if(--p.bought[id]<=0)delete p.bought[id];p.money=Math.min(RULES.maxMoney,p.money+it.price);this.sync(p,true);this.send(p,{t:'sold',id});
   }
   botBuy(p){
-    if(this.mode==='range')return; if(this.round===1||this.round===RULES.half+1){if(Math.random()<.5)this.buy(p,pick(['strizh','faza','armor']));return}
+    if(this.mode==='range')return;if(p.pro)return proBuy(this,p);if(this.round===1||this.round===RULES.half+1){if(Math.random()<.5)this.buy(p,pick(['strizh','faza','armor']));return}
     if(!p.primary){const can=['granit','linza','klin','linza','igla','val','strekot','shmel','osa','molot','lis'].filter(i=>WEAPONS[i].price<=p.money-(p.money>3500?900:0));const best=p.money>3600?can.slice(0,6):can;if(best.length)this.buy(p,pick(best))}
     if(p.armor<50)this.buy(p,'armor');if(!p.helmet)this.buy(p,'helmet'); if(p.team===1)this.buy(p,'kit'); for(const g of ['smoke','flash','he','fire'])if(Math.random()<(g==='fire'?.3:.5))this.buy(p,g);
   }
@@ -207,7 +208,7 @@ export class Room{
   }
   kill(q,by,w,head){
     q.hp=0;q.alive=false;q.d++;let as=null;
-    if(by&&by.team!==q.team){by.k++;this.pay(by,(WEAPONS[w]||{reward:300}).reward);for(const [id,v] of q.dmgBy)if(id!==by.id&&v>=40&&this.players.has(id)){as=this.players.get(id);as.a++}}
+    if(by&&by.team!==q.team){by.k++;for(const z of this.players.values())if(z.pro&&z.alive&&z.team===q.team&&z.ai&&!z.ai.seen&&Math.hypot(z.x-q.x,z.z-q.z)<22)z.ai.last={x:by.x,z:by.z,t:this.now};this.pay(by,(WEAPONS[w]||{reward:300}).reward);for(const [id,v] of q.dmgBy)if(id!==by.id&&v>=40&&this.players.has(id)){as=this.players.get(id);as.a++}}
     if(this.mode==='match'){this.dropGun(q);if(this.bomb?.carrier===q.id)this.dropBomb(q)}else q.back=this.now+1.5;
     this.cast({t:'kill',by:by?.id,q:q.id,as:as?.id,w,head});this.roster();
   }
@@ -322,29 +323,32 @@ export class Room{
     const m=this.map,a=p.ai,go=(x,z,u,v)=>findPath(m,x,z,u,v,a.jit),L=m.via?.[this.plan];
     if(L&&p.team===0&&this.phase==='live'&&a.viaR!==this.round&&(goal.k==='go'||goal.k==='plant')){
       a.viaR=this.round;if(this.mainR!==this.round){this.mainR=this.round;this.main=Math.random()*L.length|0}
-      const v=L[Math.random()<.62?this.main:Math.random()*L.length|0],u=go(p.x,p.z,v[0]+.5,v[1]+.5),w=u&&go(v[0]+.5,v[1]+.5,goal.x,goal.z);if(w)return u.concat(w);
+      const v=L[p.pro?.role==='lurk'?(this.main+1+(Math.random()*(L.length-1)|0))%L.length:Math.random()<(p.pro?.8:.62)?this.main:Math.random()*L.length|0],u=go(p.x,p.z,v[0]+.5,v[1]+.5),w=u&&go(v[0]+.5,v[1]+.5,goal.x,goal.z);if(w)return u.concat(w);
     }
     return go(p.x,p.z,goal.x,goal.z)||null;
   }
   think(p,dt){
-    const D=DIFF[this.diff],m=this.map;p.ai??={seen:null,since:0,soft:0,jam:0,look:0,scan:0,path:null,goal:null,strafe:1,stuck:0,burst:0,err:[0,0],jit:rnd(.1,.9)};const a=p.ai;
+    const X=p.pro,D=X||DIFF[this.diff],m=this.map;p.ai??={seen:null,since:0,soft:0,jam:0,look:0,scan:0,path:null,goal:null,strafe:1,stuck:0,burst:0,err:[0,0],jit:rnd(.1,.9)};const a=p.ai;
     const inp={x:0,z:0,jump:false,crouch:false};p.use=false;
     if(this.phase==='buy')return;
     const eye=[p.x,p.y+(p.crouch?EYE_CR:EYE),p.z],blind=p.blind>this.now;
     if((a.scan-=dt)<=0){
       a.scan=.12;let best=null,bd=1e9;
       if(!blind)for(const q of this.players.values()){
-        if(!q.alive||q.team===p.team)continue;const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);if(d>70||d>=bd)continue;
-        const ang=Math.abs(wrap(Math.atan2(-dx,-dz)-p.yaw));if(ang>1&&d>4&&a.seen!==q)continue;
-        const t=[q.x,q.y+(q.crouch?.9:1.35),q.z];if(sees(m,eye,t)&&(d<1.3||!this.fogged(eye,t))){best=q;bd=d}
+        if(!q.alive||q.team===p.team)continue;const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);if(d>(X?90:70)||d>=bd)continue;
+        const ang=Math.abs(wrap(Math.atan2(-dx,-dz)-p.yaw));if(ang>(X?1.15:1)&&d>4&&a.seen!==q)continue;
+        let t=[q.x,q.y+(q.crouch?.9:1.35),q.z];if((sees(m,eye,t)||X&&sees(m,eye,t=[q.x,q.y+heightOf(q)-.12,q.z]))&&(d<1.3||!this.fogged(eye,t))){best=q;bd=d}
       }
-      if(best){if(a.seen!==best){a.since=this.now;a.err=[gauss()*D.err*1.6,gauss()*D.err]}a.seen=best;a.last={x:best.x,z:best.z,t:this.now}}else a.seen=null;
+      if(best){if(a.seen!==best)if(X)proAcquire(this,p,best);else{a.since=this.now;a.err=[gauss()*D.err*1.6,gauss()*D.err]}a.seen=best;a.last={x:best.x,z:best.z,t:this.now}}else a.seen=null;if(X)proSense(this,p);
     }
+    if(X&&a.seen&&p.held!==p.primary&&p.held!==p.secondary){const g=p.primary&&p.ammo[p.primary][0]>0?p.primary:p.secondary;if(g){p.held=g;a.next=Math.max(a.next||0,this.now+.30)}}
     const w=WEAPONS[p.held]||WEAPONS.blade,b=this.bomb;
     const turn=(yaw,pitch,s)=>{p.yaw+=wrap(yaw-p.yaw)*Math.min(1,dt*s);p.pitch+=(pitch-p.pitch)*Math.min(1,dt*s)};
     const mag=p.ammo[p.held];
     if(mag&&mag[0]===0){if(mag[1]>0&&!a.seen)this.reload(p);else if(p.held!==p.secondary&&p.ammo[p.secondary][0]>0){p.held=p.secondary;p.reloadAt=0}else this.reload(p)}
-    if(a.seen){
+    if(X&&a.seen)proFight(this,p,inp,dt,w);
+    else if(X&&(proDodge(this,p,dt)||proThrow(this,p,inp,dt)));
+    else if(a.seen){
       const q=a.seen,dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz),ty=q.y+(q.crouch?.85:1.3)-eye[1];
       a.err[0]*=1-dt*1.5;a.err[1]*=1-dt*1.5;
       turn(Math.atan2(-dx,-dz)+a.err[0]*Math.PI/180,Math.atan2(ty,d)+a.err[1]*Math.PI/180,D.turn*2);
@@ -364,7 +368,7 @@ export class Room{
     } else {
       // цель
       const near=(x,z,r)=>Math.hypot(x-p.x,z-p.z)<r;let goal=a.goal;
-      const spot=s=>{for(let k=0;k<30;k++){const x=rnd(s.x,s.x+s.w)|0,z=rnd(s.z,s.z+s.d)|0;if(m.t[z*m.W+x]===0)return{x:x+.5,z:z+.5}}return{x:s.x+.5,z:s.z+.5}};
+      const spot=s=>{const v=X&&proSpot(this,s);if(v)return v;for(let k=0;k<30;k++){const x=rnd(s.x,s.x+s.w)|0,z=rnd(s.z,s.z+s.d)|0;if(m.t[z*m.W+x]===0)return{x:x+.5,z:z+.5}}return{x:s.x+.5,z:s.z+.5}};
       const site=n=>m.sites.find(s=>s.n===n);
       if(b?.state==='set'){
         if(p.team===1){const lead=this.team(1).filter(q=>q.alive&&q.bot).sort((u,v)=>Math.hypot(u.x-b.x,u.z-b.z)-Math.hypot(v.x-b.x,v.z-b.z))[0];
@@ -373,9 +377,9 @@ export class Room{
       } else if(p.team===0&&b?.state==='down'&&(goal?.k!=='fetch'||goal.x!==b.x)){goal=a.goal={x:b.x,z:b.z,k:'fetch'};a.path=null}
       else if(b?.carrier===p.id&&(goal?.k!=='plant')){goal=a.goal={...spot(site(this.plan)),k:'plant'};a.path=null}
       if(b?.carrier===p.id&&goal?.k==='plant'&&siteAt(m,p.x,p.z)&&near(goal.x,goal.z,1.2)){p.use=true;a.path=null;a.hold=0}
-      else if(a.last&&this.now-a.last.t<4&&goal?.k!=='def'&&goal?.k!=='plant'&&goal?.k!=='hunt'&&Math.random()<.02){goal=a.goal={x:a.last.x,z:a.last.z,k:'hunt'};a.path=null}
+      else if(a.last&&this.now-a.last.t<4&&goal?.k!=='def'&&goal?.k!=='plant'&&goal?.k!=='hunt'&&!(X&&(p.hp<30||w.scope&&X.push<.5))&&Math.random()<(X?.05*X.push:.02)){goal=a.goal={x:a.last.x,z:a.last.z,k:'hunt'};a.path=null}
       if(!goal||(near(goal.x,goal.z,1.2)&&(a.hold=(a.hold||0)-dt)<=0&&!p.use&&goal.k!=='def')){
-        const s=p.team===0?site(this.plan):m.sites[(p.id+(Math.random()<.25?1:0))%2];const fwd=p.team===1&&m.via&&Math.random()<.3&&m.via[s.n][Math.random()*m.via[s.n].length|0];goal=a.goal={...(fwd?{x:fwd[0]+.5,z:fwd[1]+.5}:spot(s)),k:'go'};a.path=null;a.hold=p.team===1?rnd(6,16):rnd(3,7);
+        const s=p.team===0?site(this.plan):m.sites[(p.id+(Math.random()<.25?1:0))%2];const fwd=p.team===1&&m.via&&Math.random()<.3&&m.via[s.n][Math.random()*m.via[s.n].length|0];goal=a.goal={...(fwd?{x:fwd[0]+.5,z:fwd[1]+.5}:spot(s)),k:'go'};a.path=null;a.hold=X?rnd(...X.hold)*(p.team===1?1.5:1):p.team===1?rnd(6,16):rnd(3,7);a.watch=0;
       }
       if(goal&&!a.path&&!p.use&&!near(goal.x,goal.z,1.0)&&this.now>=(a.replan||0)){a.path=this.route(p,goal);a.pi=0;a.replan=this.now+.6;if(!a.path){a.goal=null}}
       if(a.path){
@@ -384,14 +388,16 @@ export class Room{
         else{
           const dx=n[0]-p.x,dz=n[1]-p.z,l=Math.hypot(dx,dz)||1,s=Math.sin(p.yaw),c=Math.cos(p.yaw),ux=dx/l,uz=dz/l;inp.x=ux*c-uz*s;inp.z=ux*s+uz*c;
           const f=a.path[Math.min(a.path.length-1,a.pi+7)];
-          if(!(a.alert&&this.now-a.alert.t<1.2))turn(Math.atan2(p.x-f[0],p.z-f[1]),0,D.turn);
+          const L=X&&a.last&&this.now-a.last.t<4&&Math.hypot(a.last.x-p.x,a.last.z-p.z)>1.5?a.last:null;if(L)turn(Math.atan2(p.x-L.x,p.z-L.z),0,D.turn*.7);else if(!(a.alert&&this.now-a.alert.t<1.2))turn(Math.atan2(p.x-f[0],p.z-f[1]),0,X?9:D.turn);if(X?.role==='lurk'&&(L||near(goal.x,goal.z,16)))inp.walk=true;
           if(Math.hypot(p.vx,p.vz)<.6){if((a.stuck+=dt)>.8){a.stuck=0;a.path=null;a.replan=0;inp.x=a.strafe*=-1}}else a.stuck=0;
         }
-      } else {if(Math.random()<dt*.6)a.look=p.yaw+rnd(-1.3,1.3);if(!p.use)turn(a.look||p.yaw,0,2);inp.crouch=p.use}
+      } else if(X&&!p.use){if(this.now>(a.watch||0))proWatch(this,p);const L=a.last&&this.now-a.last.t<5?a.last:null;turn(L?Math.atan2(p.x-L.x,p.z-L.z):a.look+.10*Math.sin(this.now*.9+p.id),0,8)}
+      else {if(Math.random()<dt*.6)a.look=p.yaw+rnd(-1.3,1.3);if(!p.use)turn(a.look||p.yaw,0,2);inp.crouch=p.use}
       if(a.alert&&this.now-a.alert.t<1.2)turn(Math.atan2(p.x-a.alert.x,p.z-a.alert.z),0,D.turn*1.5);
-      if(mag&&mag[0]<w.mag*.4)this.reload(p);
-      if(p.held!==p.primary&&p.primary&&(p.ammo[p.primary][0]+p.ammo[p.primary][1])>0&&!p.reloadAt)p.held=p.primary;
-      if(goal&&near(goal.x,goal.z,20)&&Math.random()<dt*.12){const k=NADES.filter(k=>p[k]>0).sort(()=>Math.random()-.5)[0];if(k){const pi=p.pitch;p.pitch=.35;this.throwNade(p,k,rnd(.6,.9));p.pitch=pi}}
+      if(mag&&mag[0]<w.mag*(X&&a.last&&this.now-a.last.t<3?.15:.4))this.reload(p);
+      const dash=X&&this.phase==='live'&&a.path&&a.path.length-a.pi>14&&!(a.last&&this.now-a.last.t<6)&&RULES.live-(this.until-this.now)<9;if(dash&&!p.reloadAt)p.held='blade';else if(X&&p.held==='blade'&&!p.primary)p.held=p.secondary;
+      if(!dash&&p.held!==p.primary&&p.primary&&(p.ammo[p.primary][0]+p.ammo[p.primary][1])>0&&!p.reloadAt)p.held=p.primary;
+      if(X){if(!p.use&&!dash)proNade(this,p,goal)}else if(goal&&near(goal.x,goal.z,20)&&Math.random()<dt*.12){const k=NADES.filter(k=>p[k]>0).sort(()=>Math.random()-.5)[0];if(k){const pi=p.pitch;p.pitch=.35;this.throwNade(p,k,rnd(.6,.9));p.pitch=pi}}
     }
     // выйти из огня по кратчайшему пути
     const hot=this.fires.length&&this.burning(p.x,p.y,p.z);

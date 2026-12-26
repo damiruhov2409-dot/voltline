@@ -1,15 +1,20 @@
 // Руки от первого лица: анатомическая кисть (tools/blender/hands.py), перчатки (gloves.py), рукав, хват по форме предмета.
 import * as T from 'three';import {loadBin,geo,maps} from './bin.js';import {detail} from './tex.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),cl=x=>x<0?0:x>1?1:x,sm=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)},FN=['index','middle','ring','pinky'],F5=[...FN,'thumb'];
-// strap — цвет ремешка, guard — защита костяшек, cut — обрезанные пальцы; base — цвет издалека
+// strap — цвет ремешка, guard — щитки костяшек, cut — обрезанные пальцы, mesh — чья форма у перчатки; base — цвет издалека
 export const STYLE={
-  field:{base:'#42474f',strap:'#3b3f46',lift:1.75},
-  rigger:{base:'#6b4527',strap:'#5a3a20',cut:1,hem:'#4b2f1a'},
-  dunes:{base:'#a48e69',strap:'#7d6a4a',guard:{c:'#40382c',r:.66},nap:['#c9b48a',.35,.55]},
-  forge:{base:'#1d1d20',strap:'#2a2a2d',guard:{c:'#17171a',r:.46,m:.1,coat:[.55,.24]},lift:1.3},
-  rime:{base:'#c3ccd2',strap:'#8b98a3',guard:{c:'#8d9aa5',r:.36,m:.55},nap:['#eef5fa',.4,.5]},
-  watch:{base:'#26392f',strap:'#3b352a',guard:{c:'#a87d35',r:.34,m:.92}},
+  field:{base:'#3a3f47',strap:'#2c3036',lift:1.45},
+  rigger:{base:'#7a4f2b',strap:'#5a3a20',cut:1,hem:'#4b2f1a'},
+  dunes:{base:'#a48c62',strap:'#3f382e',guard:{c:'#2f2a22',r:.72}},
+  forge:{base:'#8d1720',strap:'#232326',guard:{c:'#26272b',r:.58},lift:1.1},
+  rime:{base:'#c3ccd2',strap:'#2f4760',nap:['#eef5fa',.35,.5]},
+  watch:{base:'#1f3a2d',strap:'#2c2117',guard:{c:'#b0843a',r:.36,m:.9},lift:1.15},
   wraps:{base:'#c4b79c',strap:'#8d8068',cut:1,hem:'#b3a588',nostrap:1,nap:['#d9cdb2',.5,.62]},
+  marsh:{mesh:'field',base:'#555d3c',strap:'#2f2d24',lift:1.1},
+  slalom:{mesh:'dunes',base:'#b9c6d6',strap:'#1b3f7c',guard:{c:'#1b2027',r:.6}},
+  charoit:{mesh:'dunes',base:'#5a2f8f',strap:'#2a1a42',guard:{c:'#251a33',r:.55},lift:1.15},
+  ivolga:{mesh:'forge',base:'#c9961c',strap:'#232326',guard:{c:'#232326',r:.58}},
+  zarnitsa:{mesh:'watch',base:'#9c2a16',strap:'#2a100d',guard:{c:'#c08a35',r:.36,m:.9},lift:1.1},
 };
 let D=null,DS=null,DA=null,RQ,RP,RM,HB=null;
 export async function loadHands(restQ,restP,restM){RQ=restQ;RP=restP;RM=restM;[D,DS,DA]=await Promise.all(['hand','sleeve','arm'].map(n=>loadBin(`/assets/hands/${n}.bin`)));for(const n of F5)J[n]={p:D.joints[n],r:D.r[n]};THUMB.d0.set(...D.thumb.d).normalize();THUMB.p0.set(...D.thumb.p);THUMB.p0.addScaledVector(THUMB.d0,-THUMB.p0.dot(THUMB.d0)).normalize()}
@@ -31,7 +36,7 @@ const GM={};export function gloveMats(id,fp){return GM[id+(fp?1:0)]??=(()=>{cons
   return{st,skin:lit(st.nap&&fp?new T.MeshPhysicalMaterial({map:t.c,normalMap:t.n,aoMap:t.o,roughnessMap:t.o,metalnessMap:t.o,roughness:1,metalness:1,sheen:st.nap[1],sheenColor:st.nap[0],sheenRoughness:st.nap[2]}):std(t),st.lift),strap:std(s,{color:new T.Color(st.strap).multiplyScalar(1.9)}),hard:g&&(fp?detail(new T.MeshPhysicalMaterial({color:g.c,roughness:g.r,metalness:g.m||0,vertexColors:true,normalMap:FLAT(),clearcoat:g.coat?.[0]||0,clearcoatRoughness:g.coat?.[1]||0}),g.m>.3?'gsteel':'gpoly',14,14,g.m>.3?.22:.42):new T.MeshStandardMaterial({color:g.c,roughness:g.r,metalness:g.m||0,vertexColors:true})),hem:st.hem&&new T.MeshStandardMaterial({color:st.hem,roughness:.6,vertexColors:true})}})()}
 const GC={};
 // сетки одной кисти: [[геометрия, материал]…]
-function pieces(side,glove,fp){const id=STYLE[glove]?glove:'field',m=gloveMats(id,fp),S=SF(side),h=RP['hand'+S],g=n=>GC[n+side]??=geo(D,D.g[n],{mirror:side<0,at:[h.x,h.y,h.z]}),l=[[g((m.st.cut?'cut':'full')+(fp?'A_':'_')+id),m.skin]];if(!m.st.nostrap)l.push([g('strap'),m.strap]);if(fp)l.push([g('rim_'+id),m.strap]);if(m.hard)l.push([g('guard_'+id),m.hard]);if(D.g['plate_'+id])l.push([g('plate_'+id),m.hard]);if(m.hem)l.push([g('hem_'+id),m.hem]);return l}
+function pieces(side,glove,fp){const id=STYLE[glove]?glove:'field',mh=STYLE[id].mesh||id,m=gloveMats(id,fp),S=SF(side),h=RP['hand'+S],g=n=>GC[n+side]??=geo(D,D.g[n],{mirror:side<0,at:[h.x,h.y,h.z]}),l=[[g((m.st.cut?'cut':'full')+(fp?'A_':'_')+mh),m.skin]];if(!m.st.nostrap)l.push([g('strap'),m.strap]);if(fp)l.push([g('rim_'+mh),m.strap]);if(m.hard&&D.g['guard_'+mh])l.push([g('guard_'+mh),m.hard]);if(D.g['plate_'+mh])l.push([g('plate_'+mh),m.hard]);if(m.hem)l.push([g('hem_'+id),m.hem]);return l}
 // добавить кисти к скелету бойца; root — узел, где лежат его сетки, bm — матрица привязки
 export function addHands(b,root,bm,glove,sh,fp){
   const M=fitBones(b),out=[];for(const side of[1,-1]){const S=SF(side),bs=D.bones.map(n=>b[n+S]),sk=new T.Skeleton(bs,D.bones.map(n=>M[side][n].clone().invert()));
